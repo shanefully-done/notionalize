@@ -32,7 +32,8 @@ export function processCells(
 			const sourcePath = link?.getAttribute(ATTRS.href) ?? '';
 			if (sourcePath) td.setAttribute(ATTRS.sourcePath, sourcePath);
 		}
-		const type = td.getAttribute(ATTRS.propertyType) ?? '';
+		// The type is set on the inner value element, not on the td
+		const type = td.querySelector(`.${CLASSES.metadataPropertyValue}`)?.getAttribute(ATTRS.propertyType) ?? '';
 		const isSelect = !EXCLUDED_PROPERTY_TYPES.has(type) && !!td.querySelector(SELECTORS.contentEditable);
 		td.classList.toggle(CLASSES.selectCell, isSelect);
 		if (isSelect) {
