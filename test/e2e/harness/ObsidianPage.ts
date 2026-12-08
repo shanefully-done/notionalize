@@ -61,6 +61,16 @@ export class ObsidianPage {
 		this.cdp.close();
 	}
 
+	/** Sends a raw DevTools protocol command (device emulation, CDP events). */
+	send<T = Record<string, unknown>>(method: string, params: Record<string, unknown> = {}): Promise<T> {
+		return this.cdp.send<T>(method, params);
+	}
+
+	/** Subscribes to a DevTools protocol event; the returned function unsubscribes. */
+	on(method: string, listener: (params: Record<string, unknown>) => void): () => void {
+		return this.cdp.on(method, listener);
+	}
+
 	/** Errors logged since the last call. */
 	takeErrors(): string[] {
 		const errors = this.errors;
@@ -141,6 +151,64 @@ export class ObsidianPage {
 			await new Promise(resolve => setTimeout(resolve, 16));
 		}
 		await this.mouse('mouseReleased', end, 0, 1);
+	}
+
+	/** Taps with one finger (touchStart → touchEnd), or holds for `holdMs`. */
+	async tap(target: string | Point, options: { holdMs?: number } = {}): Promise<void> {
+		const point = typeof target === 'string' ? await this.locate(target) : target;
+		await this.touch('touchStart', point);
+		if (options.holdMs) await new Promise(resolve => setTimeout(resolve, options.holdMs));
+		await this.touch('touchEnd', point);
+	}
+
+	/** Presses and holds a finger down, for long-press menus. */
+	async longPress(target: string | Point, holdMs = 700): Promise<void> {
+		await this.tap(target, { holdMs });
+	}
+
+	/** Drags one finger from `from` to `to` (scrolling or a view's touch drag). */
+	async swipe(from: string | Point, to: string | Point, options: { steps?: number; duration?: number } = {}): Promise<void> {
+		const start = typeof from === 'string' ? await this.locate(from) : from;
+		const end = typeof to === 'string' ? await this.locate(to) : to;
+		const steps = options.steps ?? 8;
+		const stepMs = (options.duration ?? 240) / steps;
+		await this.touch('touchStart', start);
+		for (let i = 1; i <= steps; i++) {
+			const point = { x: start.x + ((end.x - start.x) * i) / steps, y: start.y + ((end.y - start.y) * i) / steps };
+			await this.touch('touchMove', point);
+			await new Promise(resolve => setTimeout(resolve, stepMs));
+		}
+		await this.touch('touchEnd', end);
+	}
+
+	/**
+	 * Holds a finger down for `holdMs`, then drags it to `to` in steps: the
+	 * long-press-then-drag gesture of a card, a bar or a row.
+	 */
+	async holdDrag(
+		from: string | Point,
+		to: string | Point,
+		options: { holdMs?: number; steps?: number; duration?: number } = {},
+	): Promise<void> {
+		const start = typeof from === 'string' ? await this.locate(from) : from;
+		const end = typeof to === 'string' ? await this.locate(to) : to;
+		await this.touch('touchStart', start);
+		await new Promise(resolve => setTimeout(resolve, options.holdMs ?? 450));
+		const steps = options.steps ?? 8;
+		const stepMs = (options.duration ?? 240) / steps;
+		for (let i = 1; i <= steps; i++) {
+			const point = { x: start.x + ((end.x - start.x) * i) / steps, y: start.y + ((end.y - start.y) * i) / steps };
+			await this.touch('touchMove', point);
+			await new Promise(resolve => setTimeout(resolve, stepMs));
+		}
+		await this.touch('touchEnd', end);
+	}
+
+	private async touch(type: string, point: Point): Promise<void> {
+		await this.cdp.send('Input.dispatchTouchEvent', {
+			type,
+			touchPoints: type === 'touchEnd' ? [] : [{ x: point.x, y: point.y, id: 0, radiusX: 1, radiusY: 1, force: 1 }],
+		});
 	}
 
 	/** Types text at the focus, like an IME commit (one input event). */

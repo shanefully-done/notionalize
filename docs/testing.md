@@ -36,6 +36,18 @@ The test instance stays off your screen, so keep working: as soon as its window 
 - Create the notes a test needs inside the test, so specs don't depend on each other.
 - Popout windows go in `popout.e2e.ts`, run last (`vitest.e2e.config.ts`): opening one activates the test app (the spec gives the focus back), and with `NOTIONAL_E2E_SHOW` your pointer can disturb the specs after it. Close the popout in a `finally`.
 
+### Mobile emulation
+
+`test/e2e/specs/mobile.e2e.ts` drives the app with its mobile UI on. `emulateMobile(page, { phone: true })` (`test/e2e/harness/mobile.ts`) turns on Obsidian's own mobile mode — `app.emulateMobile`, which writes a localStorage flag and reloads the window, reconnecting through the same CDP target — then adds, through CDP, a 390×844 viewport and touch emulation (`navigator.maxTouchPoints` > 0). `emulateMobile(page, { phone: false })` keeps the mobile UI but drops the viewport override: the app loads at the window size with `Platform.isPhone` false, which is how a tablet (and the dropdown picker) is reached. `setMobileViewport(page, { width, height })` resizes the touch viewport after the mode is on (landscape phone 844×390, tablet 1024×768) and back. `emulateDesktop(page)` clears the metrics and touch, then reloads to the desktop UI; a spec restores it in a `finally`, so a failure does not leave the other specs on a phone.
+
+- Body classes and the app state: `is-mobile` and `is-phone` on `body` (and `is-tablet` after a `phone: false` load), `app.mobileToolbar` and the mobile drawers. This is the plugin's `isMobile()` case (touch screen and (`Platform.isPhone` or width < 768)): bottom sheets, touch handlers and the mobile CSS.
+- `Platform.isPhone` is **true** under the phone emulation (`phone: true`): a 844×390 landscape viewport still gets the bottom sheet. It is decided at load, so changing the viewport does not turn the phone into a tablet; only restarting with `phone: false` does. The specs record this in `report.json` (`platform-is-phone`).
+- Touch helpers: `page().tap(selectorOrPoint)`, `page().longPress(target, ms)`, `page().swipe(from, to)` and `page().holdDrag(from, to, { holdMs })` (press, hold, move in steps, release) send trusted `Input.dispatchTouchEvent`s. Like a real tap, they also produce the compatibility mouse events.
+- Assertions cover: the phone state and every non-`desktopOnly` feature running; the select picker (sheet, double-tap inline edit versus tap, dismissal through the service, handle drag, heights, input attributes, chips, tablet dropdown, mention Open button); the misc screen (format command, base layout and accent tweaks, settings without horizontal overflow, the reading and editing screenshots).
+- Emulation limits written in the specs: Obsidian starts a note with its Properties panel collapsed on a phone (the spec expands it through the heading); the synthesized touch click on that heading only focuses it, so a DOM click follows; the fixture Board shows no properties, so the picker's dismissal-on-board case builds its own base with a visible status. One select-property bug is recorded, not asserted: after an inline edit in a base, `src/features/select-property/select-property.ts` re-attaches the observer with `markNoteProperties` only, so later picker writes no longer re-mark cells (a clear leaves `has-chip` on the cell).
+- Screenshots and the report go to `test/e2e/.run/mobile/` (`report.json`, one PNG per screen).
+- Not emulated: the app stays desktop Electron in Chromium, not iOS WebKit or Android WebView. `Platform.isDesktopApp` (and `isMobileApp`) keep their desktop values, so `desktopOnly` features such as side-peek still run here; a real phone never loads them (the mobile specs disable side-peek and restore it). There is no soft keyboard, no safe-area inset and no device pixel ratio (screenshots stay at 1 dpr).
+
 ## Coverage and manual checklist
 
 **E2E** = automated in `test/e2e/specs`, **Unit** = logic in `test/unit`, **Manual** = check by hand after a change to the feature.
@@ -65,3 +77,6 @@ The test instance stays off your screen, so keep working: as soon as its window 
 | table-clipboard | A copy at `<body>` reaches the focused table; off, it does not | | Cmd+C / Cmd+V on keyboard-selected table cells |
 | hide-base-extension | Off restores ".base" in the links, on hides it again | | Links to `.base` files show no extension inside a base |
 | base-own-context | Off restores the native controller method, on patches it again | | A base in a tab keeps `this` when another note becomes active |
+| mobile emulation | Phone body/viewport/touch, every non-desktopOnly feature running, desktop restored after each test | | |
+| mobile select picker | Sheet with its options, tap versus double-tap, note property chip, dismissal with the feature off, handle drag, heights, input attributes, chips, tablet dropdown, mention Open button | | |
+| mobile misc | Format command, base layout and accent tweaks, settings without horizontal overflow, reading and editing screens | | |
