@@ -19,7 +19,7 @@ Notion-like side peek: notes opened from a base — a plain click in any view (t
 
 ## Implementation
 - **Panel** (`createSidePeek.ts`): `workspace.getLeaf('split', 'vertical')`, then its tab group (`leaf.parent.containerEl`, not in the public API) gets `.notional-side-peek` → `position: fixed` takes it out of the split layout, so the page behind keeps its full width. Closing detaches the leaf (layout restored).
-- **Overlay** (`createSidePeek.ts`, `styles/side-peek.scss`): covers the page behind, `pointer-events: auto` while open (`none` while `.is-closing`) and closes the panel on a plain left `click` whose target is the overlay itself (listener removed on close). It keeps `-webkit-app-region: no-drag`; on a frameless window (`body.is-frameless`) its top 28px strip is a drag region again (`::before`), so the window stays movable while the panel is open.
+- **Overlay** (`createSidePeek.ts`, `styles/side-peek.scss`): covers the page behind, `pointer-events: auto` while open (`none` while `.is-closing`) and closes the panel on a plain left `click` whose target is the overlay itself (listener removed on close). It keeps `-webkit-app-region: no-drag`, like the panel.
 - **Header buttons**: Close and Open as full page are prepended to the view's `.view-header-left` (before back/forward), once per view (views are reused when navigating inside the leaf).
 - **Resize** (`attachResizeHandle.ts`): a handle over the left border; on `pointerdown`, `pointermove`/`pointerup` are listened on the document (not pointer capture) so the drag survives the pointer leaving the thin handle. Width = window width − `clientX` (panel anchored right), applied as `--notional-side-peek-width` on the panel, saved on release (`WIDTH.storageKey`). The CSS default (`clamp(420px, 50vw, 900px)`) applies until a width is saved.
 - **Restart** (`findLeftoverPeekLeaf.ts`): the workspace layout is saved with the peek's split, so quitting/reloading (even "Reload app without saving") with the panel open restores it as a regular right split. The open peek's leaf id (`getLeafId.ts`, internal) is kept in the vault localStorage (`OPEN_LEAF_STORAGE_KEY`) until closed; on `onLayoutReady`, a remaining id → `workspace.getLeafById` (internal) → that same leaf is turned back into a side peek (`createSidePeek(app, onClosed, restoredLeaf)`): same note, scroll and cursor as restored by Obsidian, `.is-restored` skips the slide-in. `findOriginLeaf.ts` picks the page behind (outside the panel's tab group) for **Open as full page**.
@@ -31,7 +31,6 @@ Notion-like side peek: notes opened from a base — a plain click in any view (t
 
 ## Limits
 - Relies on Obsidian internals: `leaf.parent.containerEl`, `leaf.id`, `workspace.getLeafById`, new item menu classes
-- Frameless windows: the drag strip is a fixed 28px at the top of the overlay; a window whose drag area differs may not be movable while the panel is open
 - After a restart the split may show for a frame before becoming the panel again
 
 ## Turning off

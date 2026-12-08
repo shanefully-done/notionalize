@@ -21,7 +21,6 @@ Notes opened from a base open in a panel on the right, over the base, like Notio
 ## Limits
 
 - Relies on Obsidian internals (tab groups, leaf ids, the "New" button menu), which can change with an Obsidian release.
-- Drag the window by the top strip of the dimmed area (frameless windows): a press there moves the window and doesn't close the panel. Anywhere else in the dimmed area, a click closes it.
 - After a restart, the panel can show for a frame as a split before becoming the side peek again.
 
 ## What it writes
