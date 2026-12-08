@@ -60,6 +60,33 @@ $notion-dark: (
 	'coral': (rgba(240, 140, 116, 0.43), rgb(254, 247, 245)),
 );
 
+// Auto tag colors (setting): (text, opaque background) per generated name and
+// theme, kept apart from the maps above so the two never collide
+// (--notional-auto-tag-<name>-*)
+$auto-tag-light: (
+	'gray': (#787774, #F1F1EF),
+	'brown': (#976D57, #F3EEEE),
+	'orange': (#CC782F, #F8ECDF),
+	'yellow': (#C29343, #FAF3DD),
+	'green': (#548164, #EEF3ED),
+	'blue': (#487CA5, #E9F3F7),
+	'purple': (#8A67AB, #F6F3F8),
+	'pink': (#B35488, #F9F2F5),
+	'red': (#C4554D, #FAECEC),
+);
+
+$auto-tag-dark: (
+	'gray': (#9B9B9B, #252525),
+	'brown': (#A27763, #2E2724),
+	'orange': (#CB7B37, #36291F),
+	'yellow': (#C19138, #372E20),
+	'green': (#4F9768, #242B26),
+	'blue': (#447ACB, #1F282D),
+	'purple': (#865DBB, #2A2430),
+	'pink': (#BA4A78, #2E2328),
+	'red': (#BE524B, #332523),
+);
+
 // "r, g, b" of a color, for rgba(var(--x), alpha) in CSS
 @function rgb-triplet($c) {
 	@return math.round(color.channel($c, 'red', $space: rgb)), math.round(color.channel($c, 'green', $space: rgb)), math.round(color.channel($c, 'blue', $space: rgb));
@@ -76,6 +103,10 @@ body {
 		--notional-#{$name}-bg: #{list.nth($colors, 1)};
 		--notional-#{$name}-text: #{list.nth($colors, 2)};
 	}
+	@each $name, $colors in $auto-tag-light {
+		--notional-auto-tag-#{$name}-text: #{list.nth($colors, 1)};
+		--notional-auto-tag-#{$name}-bg: #{list.nth($colors, 2)};
+	}
 }
 
 .theme-dark {
@@ -83,6 +114,10 @@ body {
 		--notional-#{$name}-rgb: #{rgb-triplet(list.nth($colors, 1))};
 		--notional-#{$name}-bg: #{list.nth($colors, 1)};
 		--notional-#{$name}-text: #{list.nth($colors, 2)};
+	}
+	@each $name, $colors in $auto-tag-dark {
+		--notional-auto-tag-#{$name}-text: #{list.nth($colors, 1)};
+		--notional-auto-tag-#{$name}-bg: #{list.nth($colors, 2)};
 	}
 }
 

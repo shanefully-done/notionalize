@@ -7,6 +7,8 @@ export interface NotionalSettings {
 	convertHeic: boolean;
 	// Website icons fetched from Google's favicon service (a network call per domain)
 	googleFavicons: boolean;
+	// Tags colored from their name instead of the stored per-tag colors
+	autoTagColors: boolean;
 	// On/off per feature id; a missing id uses the feature's default
 	features: Record<string, boolean>;
 }
@@ -16,5 +18,6 @@ export const DEFAULT_SETTINGS: NotionalSettings = {
 	webpQuality: DEFAULT_WEBP_QUALITY,
 	convertHeic: true,
 	googleFavicons: false,
+	autoTagColors: false,
 	features: {},
 };
