@@ -93,9 +93,22 @@ body.notional-side-peek-is-resizing {
 	inset: 0;
 	z-index: calc(var(--layer-popover) - 2);
 	background-color: rgba(0, 0, 0, 0.15);
+	// Clicks land on it (they close the peek). Without no-drag, the window's
+	// drag regions underneath would steal them (frameless macOS)
 	-webkit-app-region: no-drag;
+	pointer-events: auto;
 	animation: notional-side-peek-fade-in $side-peek-in ease-out both;
-	pointer-events: none;
+
+	// Frameless: the top strip stays the window's drag area, so the window can
+	// still be moved while the panel is open (a press there moves it, it
+	// doesn't close the panel)
+	.is-frameless &::before {
+		content: '';
+		position: absolute;
+		inset: 0 0 auto 0;
+		height: 28px;
+		-webkit-app-region: drag;
+	}
 
 	.theme-dark & {
 		background-color: rgba(0, 0, 0, 0.25);

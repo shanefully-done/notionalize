@@ -49,6 +49,7 @@ export function createSidePeek(app: App, onClosed: () => void, restoredLeaf?: Wo
 	const close = (animate = true) => {
 		if (closed) return;
 		closed = true;
+		overlayEl.removeEventListener('click', onClickOverlay);
 		app.keymap.popScope(scope);
 		app.workspace.offref(layoutRef);
 		panelEl.addClass(CLASSES.isClosing);
@@ -77,9 +78,16 @@ export function createSidePeek(app: App, onClosed: () => void, restoredLeaf?: Wo
 		await target.openFile(file, { active: true });
 	};
 
-	// Close and expand buttons at the top left of the view header (the overlay
-	// doesn't close the panel). Views are reused when navigating inside the leaf:
-	// add them once per view.
+	// A plain left click on the dimmed area itself closes the panel. A press that
+	// starts in the panel and ends here reports the click on their common ancestor
+	// (body), so its target is not the overlay.
+	const onClickOverlay = (evt: MouseEvent) => {
+		if (!closed && evt.button === 0 && evt.target === overlayEl) close();
+	};
+	overlayEl.addEventListener('click', onClickOverlay);
+
+	// Close and expand buttons at the top left of the view header. Views are
+	// reused when navigating inside the leaf: add them once per view.
 	const withButtons = new WeakSet<View>();
 	const addHeaderButtons = () => {
 		const view = leaf.view;
@@ -97,7 +105,6 @@ export function createSidePeek(app: App, onClosed: () => void, restoredLeaf?: Wo
 		addButton(HEADER_BUTTONS.expand, () => { void expand(); });
 	};
 
-	// overlayEl.addEventListener('click', () => close());
 	// Tab closed from Obsidian (e.g. Mod+W): drop the overlay and hotkeys too
 	const layoutRef = app.workspace.on('layout-change', () => { if (!leaf.parent) close(false); });
 	scope.register(HOTKEYS.close.modifiers, HOTKEYS.close.key, () => { close(); return false; });

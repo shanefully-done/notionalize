@@ -107,13 +107,38 @@ describe('bases', () => {
 		await page().waitFor(() => !!app.vault.getAbstractFileByPath('Tasks/Renamed.md'));
 	});
 
-	it('side-peek: a click on a note in a base opens it in the side panel, Escape closes it', async () => {
+	it('side-peek: a click on a note in a base opens it in the side panel, Escape and a click on the dimmed area close it', async () => {
 		await openBase(page(), BASE, 'Table');
 		await page().click(await inRow(page(), 'Task B', '.internal-link'));
 		await page().waitFor(() => {
 			const panel = document.querySelector('.notional-side-peek');
 			return !!panel && app.workspace.getActiveFile()?.path === 'Tasks/Task B.md';
 		});
+		// A click inside the panel: still open (and the panel covers the page behind)
+		const points = await page().waitFor(() => {
+			const panel = document.querySelector('.notional-side-peek');
+			const title = panel?.querySelector('.view-header-title');
+			if (!panel || !title) return null;
+			// Measured once the slide-in is over, or the dimmed-area point would be
+			// taken from the panel's animated (off-screen) position
+			if (panel.getAnimations({ subtree: false }).some(a => a.playState === "running")) return null;
+			const panelRect = panel.getBoundingClientRect();
+			const titleRect = title.getBoundingClientRect();
+			if (panelRect.left < 2 || !titleRect.width) return null;
+			return {
+				inside: { x: titleRect.x + titleRect.width / 2, y: titleRect.y + titleRect.height / 2 },
+				// Middle of the dimmed area left of the panel
+				overlay: { x: Math.round(panelRect.left / 2), y: Math.round(window.innerHeight / 2) },
+			};
+		});
+		await page().click(points.inside);
+		// close() adds .is-closing synchronously, so a close would already show
+		expect(await page().evaluate(() => !!document.querySelector('.notional-side-peek:not(.is-closing)'))).toBe(true);
+		await page().click(points.overlay);
+		await page().waitFor(() => !document.querySelector('.notional-side-peek'));
+		// Escape still closes it
+		await page().click(await inRow(page(), 'Task B', '.internal-link'));
+		await page().waitFor(() => !!document.querySelector('.notional-side-peek'));
 		await page().press('Escape');
 		await page().waitFor(() => !document.querySelector('.notional-side-peek'));
 	});
