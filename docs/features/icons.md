@@ -9,7 +9,7 @@ Give notes and folders an icon and a color, shown in the file explorer, tabs, no
 ## How to use
 
 - Hover a note title or a base title and click **Add icon**, or click its icon: a picker opens with a search field, the recent icons, several hundred icons and an **Emoji** tab. Pick an icon, then its color (23 colors). **Remove** goes back to the default icon.
-- On a phone or tablet, **Add icon** is visible above the title without hovering. On a phone the picker opens as a bottom sheet: drag its handle down to close it.
+- On a phone or tablet, **Add icon** is visible above the title without hovering. A touch-screen computer keeps the desktop reveal. On a phone the picker opens as a bottom sheet: drag its handle down to close it.
 - A note keeps its page icon on a phone even when its content embeds a base.
 - A folder shows the icon of its folder note (`X/X.md` or `X/X.base`).
 - Icons show in the file explorer, the tabs, note and base headers, internal links (reading view and editor), quick switcher and link suggestions, board cards, timeline bars and mentions.

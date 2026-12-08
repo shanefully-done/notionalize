@@ -43,8 +43,14 @@ describe('touchPlacementStep', () => {
 	});
 
 	it('places the item on a tap inside the shown ghost', () => {
-		expect(touchPlacementStep(52, 24, { left: 48, width: 24 })).toEqual({ kind: 'place' });
-		expect(touchPlacementStep(71, 24, { left: 48, width: 24 })).toEqual({ kind: 'place' });
+		expect(touchPlacementStep(52, 24, { left: 48, width: 24 })).toEqual({ kind: 'place', left: 48 });
+		expect(touchPlacementStep(71, 24, { left: 48, width: 24 })).toEqual({ kind: 'place', left: 48 });
+	});
+
+	it('places at the ghost left edge, not under the finger', () => {
+		const step = 24 * 56 * 15 / 1440;
+		expect(touchPlacementStep(step * 4 + step * 3, step, { left: step * 4, width: step * 4 }))
+			.toEqual({ kind: 'place', left: step * 4 });
 	});
 
 	it('moves the ghost on a tap elsewhere in the track', () => {

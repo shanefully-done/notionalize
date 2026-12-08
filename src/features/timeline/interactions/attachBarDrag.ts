@@ -1,9 +1,9 @@
 import { CLASSES } from '../constants';
 import { DRAG_THRESHOLD, LONG_PRESS_MS } from '../../../shared/constants';
 import { autoScroll } from '../../../shared/entries/autoScroll';
+import { swallowTouchTail } from '../../../shared/touch/swallowTouchTail';
 import { clearBodyDragState } from './clearBodyDragState';
 import { resolveBarMode } from './resolveBarMode';
-import { guardTouchSynthesis } from './guardTouchSynthesis';
 import type { RowReorder } from './createRowReorder';
 
 type Mode = 'move' | 'start' | 'end' | 'reorder';
@@ -150,7 +150,7 @@ export function attachBarDrag(o: BarDragOptions): void {
 	const openMenu = (evt: MouseEvent) => {
 		if (menuOpened) return;
 		menuOpened = true;
-		guardTouchSynthesis(bar);
+		swallowTouchTail(bar.ownerDocument.defaultView ?? window);
 		o.onMenu(evt);
 	};
 
@@ -164,9 +164,9 @@ export function attachBarDrag(o: BarDragOptions): void {
 	});
 
 	bar.addEventListener('pointerdown', (evt: PointerEvent) => {
-		if (pressed) return;
 		// A new press ends the previous touch's synthesized sequence
 		menuOpened = false;
+		if (pressed) return;
 		if (evt.button !== 0) return;
 		const target = evt.target as HTMLElement;
 		// Links inside the label and the note icon (icon picker) keep their own behavior

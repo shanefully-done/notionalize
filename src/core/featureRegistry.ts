@@ -115,7 +115,7 @@ export const FEATURES: readonly FeatureDefinition[] = [
 	defineFeature({
 		id: 'prettier',
 		name: 'Format on save',
-		description: 'Formats the note with Prettier on every save (Cmd+S).',
+		description: 'Formats the note with Prettier on every save (Cmd+S) or with the Format current note command.',
 		section: 'Editor',
 		defaultEnabled: false,
 		create: ctx => new PrettierFeature(ctx),

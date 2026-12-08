@@ -52,7 +52,7 @@ Two capture-phase listeners on `document`:
 - `invalidateAllNavIcons()` removes all `.notional-icon-nav` elements — used before a full nav re-render.
 - `fileForEl(el)` resolves the active `TFile` for a given DOM element by iterating workspace leaves.
 - File explorer rows that carry an icon (`.tree-item-self` with a `.notional-icon-nav` child) are centered flex rows; the `notional-sole-link-line` CM line class (a line holding only a link) gets 3px of vertical padding.
-- Touch screens (`navigator.maxTouchPoints > 0`, not `isTouchDevice()`: false in some emulated touch setups) get the `--touch-device` modifier on the "Add icon" button. It sits in normal flow above the title, always visible (`opacity: .5`) and tappable without hover, for the page header and the base header; `styles/icons.scss` grows the empty icon area to hold it. Desktop keeps the hover reveal.
+- Obsidian's mobile UI (`Platform.isMobile`: a phone or a tablet) gets the `--touch-device` modifier on the "Add icon" button. It sits in normal flow above the title, always visible (`opacity: .5`) and tappable without hover, for the page header and the base header; `styles/icons.scss` grows the empty icon area to hold it. Desktop keeps the hover reveal, a touch-screen laptop included (not `navigator.maxTouchPoints`).
 - On mobile, the base-only rule that collapses `.notional-icon-area.has-icon` is scoped to a `.view-content` whose direct child is the `.bases-header` and which has no inline title, so a note embedding a base keeps its page icon.
 
 ## Website icons

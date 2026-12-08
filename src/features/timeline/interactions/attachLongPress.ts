@@ -1,5 +1,5 @@
 import { DRAG_THRESHOLD, LONG_PRESS_MS } from '../../../shared/constants';
-import { guardTouchSynthesis } from './guardTouchSynthesis';
+import { swallowTouchTail } from '../../../shared/touch/swallowTouchTail';
 
 export interface LongPressOptions {
 	// Entry menu: a right-click, or a touch press held LONG_PRESS_MS without moving
@@ -12,7 +12,8 @@ export interface LongPressOptions {
  * Menu of a list title by touch and by mouse: a finger held LONG_PRESS_MS
  * opens the menu, moving over DRAG_THRESHOLD scrolls instead. The events the
  * browser synthesizes after the touch (contextmenu, mouse events, click) are
- * swallowed so the menu stays open and the note doesn't also open.
+ * swallowed so the menu stays open and the note doesn't also open; a keyboard
+ * click (detail 0) still activates the title.
  */
 export function attachLongPress(el: HTMLElement, o: LongPressOptions): void {
 	// The title may live in a popout window
@@ -23,7 +24,6 @@ export function attachLongPress(el: HTMLElement, o: LongPressOptions): void {
 	let startY = 0;
 	let tracking = false;
 	let armed = false;
-	let suppressSynthetic = false;
 	let menuOpened = false;
 
 	const stop = () => {
@@ -41,7 +41,6 @@ export function attachLongPress(el: HTMLElement, o: LongPressOptions): void {
 		if (evt.pointerId !== pointerId) return;
 		if (Math.max(Math.abs(evt.clientX - startX), Math.abs(evt.clientY - startY)) <= DRAG_THRESHOLD) return;
 		// The finger pans the view instead of pressing the title
-		suppressSynthetic = false;
 		stop();
 	};
 
@@ -58,7 +57,6 @@ export function attachLongPress(el: HTMLElement, o: LongPressOptions): void {
 
 	const onCancel = (evt: PointerEvent) => {
 		if (evt.pointerId !== pointerId) return;
-		suppressSynthetic = false;
 		stop();
 	};
 
@@ -66,16 +64,14 @@ export function attachLongPress(el: HTMLElement, o: LongPressOptions): void {
 	const openMenu = (evt: MouseEvent) => {
 		if (menuOpened) return;
 		menuOpened = true;
-		suppressSynthetic = true;
-		guardTouchSynthesis(el);
+		swallowTouchTail(view);
 		o.onMenu(evt);
 	};
 
 	el.addEventListener('pointerdown', (evt: PointerEvent) => {
-		if (tracking) return;
 		// A new press ends the previous touch's synthesized sequence
-		suppressSynthetic = false;
 		menuOpened = false;
+		if (tracking) return;
 		if (evt.button !== 0) return;
 		// Mouse keeps the context menu
 		if (evt.pointerType !== 'touch') return;
@@ -105,11 +101,6 @@ export function attachLongPress(el: HTMLElement, o: LongPressOptions): void {
 	});
 
 	el.addEventListener('click', (evt: MouseEvent) => {
-		if (suppressSynthetic) {
-			evt.preventDefault();
-			evt.stopImmediatePropagation();
-			return;
-		}
 		o.onClick(evt);
 	});
 }

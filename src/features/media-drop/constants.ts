@@ -13,5 +13,5 @@ export const WEBP_MIME = 'image/webp';
 
 export const DEFAULT_WEBP_QUALITY = 80;
 
-// Longest edge of a converted image: above this iOS's canvas limit is in reach
+// Longest edge of an image converted on a phone or tablet: above it iOS's canvas limit is in reach
 export const MAX_IMAGE_EDGE_PX = 2048;

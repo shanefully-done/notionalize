@@ -21,7 +21,7 @@ On a phone or tablet:
 - Long-press a bar or a title to open its menu: **Select** adds the note to the selection, **Deselect** removes it. While notes are selected, **Delete** appears in the toolbar.
 - Long-press a bar, then drag up or down to reorder it, or sideways to move it. A short bar can only be moved: its ends are too close to grab separately.
 - The bars' resize handles are always visible, and a long press on one resizes the bar.
-- Tap an empty track once to show where the note will go, then tap inside that outline to create it; tap elsewhere in the row to move the outline.
+- Tap an empty track once to show where the note will go, then tap inside that outline to create the note at its start; tap elsewhere in the row to move the outline.
 - On a phone, the list starts collapsed to leave room for the timeline; **Show list** opens it.
 - The **Scroll to item** arrow is always shown.
 

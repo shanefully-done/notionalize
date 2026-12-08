@@ -85,9 +85,13 @@ export function attachCardDrag(options: CardDragOptions): void {
 
 	trackPointerDrag(card, {
 		// Readonly: no mouse drag (a moved press must still click through), touch for the menu.
-		// Tags keep the long press of tag-colors.
-		canStart: evt => (editable || evt.pointerType === 'touch')
-			&& !(evt.target as HTMLElement).closest('.clickable-icon, .notional-icon, a.tag'),
+		canStart: evt => {
+			if (!editable && evt.pointerType !== 'touch') return false;
+			const target = evt.target as HTMLElement;
+			if (target.closest('.clickable-icon, .notional-icon')) return false;
+			// A finger on a tag keeps tag-colors' long press; a mouse press drags the card.
+			return !(evt.pointerType === 'touch' && target.closest('a.tag'));
+		},
 		onLongPress: options.onLongPress,
 		onStart: evt => {
 			if (!editable) return;

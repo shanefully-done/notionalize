@@ -7,6 +7,7 @@ import { Feature } from '../../core/Feature';
 import { ATTRS } from '../../services/colors/constants';
 import { openColorPalette } from '../../services/colors/palette/openColorPalette';
 import { DRAG_THRESHOLD, LONG_PRESS_MS } from '../../shared/constants';
+import { swallowTouchTail } from '../../shared/touch/swallowTouchTail';
 import { adoptTagStylesheet } from './adoptTagStylesheet';
 import type { TagStylesheet } from './adoptTagStylesheet';
 import { buildTagStylesheet } from './buildTagStylesheet';
@@ -31,9 +32,9 @@ export class TagColorsFeature extends Feature {
 	private longPressStart: { x: number; y: number } | null = null;
 	// When a long press opened the menu, the contextmenu some devices still send is skipped
 	private suppressContextMenuAt = 0;
-	// After the touch that opened the menu, its synthesized mouse events are swallowed
-	// until a new pointerdown (which starts a deliberate interaction)
-	private swallowMouseUntil = 0;
+	// The long press opened a menu: from the release, its synthesized events are swallowed
+	private tailPending = false;
+	private disarmTail: (() => void) | null = null;
 
 	onload() {
 		this.attach(activeDocument);
@@ -52,6 +53,8 @@ export class TagColorsFeature extends Feature {
 
 	onunload() {
 		this.cancelLongPress();
+		this.disarmTail?.();
+		this.disarmTail = null;
 		[...this.windows.keys()].forEach(doc => this.detach(doc));
 		activeDocument.querySelectorAll(`.${CLASSES.paletteAnchor}`).forEach(el => el.remove());
 	}
@@ -67,11 +70,8 @@ export class TagColorsFeature extends Feature {
 		this.registerDomEvent(doc, 'contextmenu', evt => this.onContextMenu(evt), true);
 		this.registerDomEvent(doc, 'pointerdown', evt => this.onPointerDown(evt), true);
 		this.registerDomEvent(doc, 'pointermove', evt => this.onPointerMove(evt), true);
-		this.registerDomEvent(doc, 'pointerup', evt => this.onPointerEnd(evt), true);
-		this.registerDomEvent(doc, 'pointercancel', evt => this.onPointerEnd(evt), true);
-		this.registerDomEvent(doc, 'mousedown', evt => this.swallowCompatMouse(evt), true);
-		this.registerDomEvent(doc, 'mouseup', evt => this.swallowCompatMouse(evt), true);
-		this.registerDomEvent(doc, 'click', evt => this.swallowCompatMouse(evt), true);
+		this.registerDomEvent(doc, 'pointerup', evt => this.onPointerEnd(evt, doc), true);
+		this.registerDomEvent(doc, 'pointercancel', evt => this.onPointerEnd(evt, doc), true);
 	}
 
 	// Tags of a window back to their native look
@@ -79,6 +79,9 @@ export class TagColorsFeature extends Feature {
 		const state = this.windows.get(doc);
 		if (!state) return;
 		this.cancelLongPress();
+		this.tailPending = false;
+		this.disarmTail?.();
+		this.disarmTail = null;
 		state.observer.disconnect();
 		state.sheet.remove();
 		doc.querySelectorAll(DECORATED_SELECTOR).forEach(el => el.removeAttribute(ATTRS.notionColor));
@@ -129,14 +132,15 @@ export class TagColorsFeature extends Feature {
 		this.cancelLongPress();
 		evt.preventDefault();
 		evt.stopPropagation();
-		if (fromTouch) this.swallowTouchMouse();
+		if (fromTouch) this.tailPending = true;
 		this.buildTagMenu(tagEl, tag).showAtMouseEvent(evt);
 	}
 
 	// A finger held on a tag arms the long press; a tap or a scroll leaves it alone
 	private onPointerDown(evt: PointerEvent): void {
-		// A new press is a deliberate interaction: stop swallowing the previous touch's events
-		this.swallowMouseUntil = 0;
+		// A new press is a deliberate interaction: no guard survives it
+		this.tailPending = false;
+		this.suppressContextMenuAt = 0;
 		if (evt.pointerType !== 'touch') return;
 		this.cancelLongPress();
 		const tagEl = findTagElement(evt.target);
@@ -149,7 +153,7 @@ export class TagColorsFeature extends Feature {
 			this.longPressTimer = null;
 			this.longPressStart = null;
 			this.suppressContextMenuAt = Date.now();
-			this.swallowTouchMouse();
+			this.tailPending = true;
 			this.showTagMenu(tagEl, tag, x, y);
 		}, LONG_PRESS_MS);
 	}
@@ -161,22 +165,15 @@ export class TagColorsFeature extends Feature {
 		if (moved > DRAG_THRESHOLD) this.cancelLongPress();
 	}
 
-	// The compatibility mouse events of the touch that opened the menu (mousedown,
-	// mouseup, click) must not reach the menu and close it on the spot
-	private swallowCompatMouse(evt: MouseEvent): void {
-		if (Date.now() >= this.swallowMouseUntil) return;
-		evt.preventDefault();
-		evt.stopImmediatePropagation();
-	}
-
-	// The touch that opened the menu must not close it with the mouse events it synthesizes
-	private swallowTouchMouse(): void {
-		this.swallowMouseUntil = Date.now() + 2000;
-	}
-
-	// Lifting the finger or losing the pointer cancels the pending long press
-	private onPointerEnd(evt: PointerEvent): void {
-		if (evt.pointerType === 'touch') this.cancelLongPress();
+	// The compatibility mouse events of a touch that opened a menu, from its release on:
+	// they must not reach the menu and close it on the spot
+	private onPointerEnd(evt: PointerEvent, doc: Document): void {
+		if (evt.pointerType !== 'touch') return;
+		this.cancelLongPress();
+		if (!this.tailPending) return;
+		this.tailPending = false;
+		this.disarmTail?.();
+		this.disarmTail = swallowTouchTail(doc.defaultView ?? window);
 	}
 
 	private cancelLongPress(): void {

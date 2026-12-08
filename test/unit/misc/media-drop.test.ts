@@ -43,4 +43,9 @@ describe('fitImageSize', () => {
 		expect(fitImageSize(800, 600, 2048)).toEqual({ width: 800, height: 600 });
 		expect(fitImageSize(1, 1, 2048)).toEqual({ width: 1, height: 1 });
 	});
+
+	it('leaves the size alone without a cap', () => {
+		expect(fitImageSize(4032, 3024, null)).toEqual({ width: 4032, height: 3024 });
+		expect(fitImageSize(800, 600, null)).toEqual({ width: 800, height: 600 });
+	});
 });

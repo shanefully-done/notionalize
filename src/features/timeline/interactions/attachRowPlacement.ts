@@ -16,8 +16,8 @@ export interface RowPlacementOptions {
 /**
  * Empty track (undated note or "new" row): a ghost bar follows the pointer,
  * snapped to steps, and a click places the item at the step under the cursor.
- * On touch the first tap opens the ghost and a tap inside it places the item,
- * so a stray tap never creates a note.
+ * On touch the first tap opens the ghost and a tap inside it places the item at
+ * the ghost's left edge (the snapped step), so a stray tap never creates a note.
  */
 export function attachRowPlacement(o: RowPlacementOptions): void {
 	const { track, stepWidth } = o;
@@ -52,7 +52,7 @@ export function attachRowPlacement(o: RowPlacementOptions): void {
 			: null);
 		if (step.kind === 'place') {
 			ghost.removeClass(CLASSES.isVisible);
-			o.onPlace(o.xToDate(x), evt);
+			o.onPlace(o.xToDate(step.left), evt);
 			return;
 		}
 		showGhost(step.left);

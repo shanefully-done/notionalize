@@ -1,3 +1,5 @@
+import { Platform } from 'obsidian';
+
 import { MAX_IMAGE_EDGE_PX, WEBP_MIME } from './constants';
 import { decodeHeicToPng } from './decodeHeicToPng';
 import { fitImageSize } from './fitImageSize';
@@ -13,7 +15,9 @@ export async function convertImageToWebp(file: File, quality: number): Promise<B
 	const source = isHeic(file.name) ? await decodeHeicToPng(file) : file;
 
 	const bitmap = await createImageBitmap(source);
-	const { width, height } = fitImageSize(bitmap.width, bitmap.height, MAX_IMAGE_EDGE_PX);
+	// The cap keeps a phone photo within iOS's canvas limit; desktop keeps the bitmap's size.
+	const maxEdge = Platform.isDesktopApp ? null : MAX_IMAGE_EDGE_PX;
+	const { width, height } = fitImageSize(bitmap.width, bitmap.height, maxEdge);
 	const canvas = createEl('canvas');
 	canvas.width = width;
 	canvas.height = height;

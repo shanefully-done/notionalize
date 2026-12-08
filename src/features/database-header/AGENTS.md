@@ -13,6 +13,7 @@ Injects an editable title header into `.base` file views, allowing renaming of t
 - Escape → resets to original name
 - If Obsidian removes the header from the DOM (e.g. view refresh), a `MutationObserver` reinjects it
 - A phone keeps the compact sticky header in portrait and landscape (`body.is-phone` rules after the `desktop` block in `styles/notional-db-header.scss`: sticky position, 8 px padding, 1ch inline padding, 20 px title, since landscape is 768 px wide or more); under `@media (pointer: coarse)` the focused title gets an accent outline, as there is no hover
+- The former mobile rule offsetting Bases' toolbar (`top: $db-header-height-mobile` on `.view-content:has(.notional-db-header) .bases-header`) was removed: `.bases-header` is not positioned in Obsidian 1.15, so the rule did nothing
 
 ## Folder rename cascade
 When the parent folder is renamed (by the header or `AutoRenameParentFolderFeature`), this feature listens to `vault.rename` on folders and updates the `filter:` expression in all `.base` files inside that folder to reflect the new path.

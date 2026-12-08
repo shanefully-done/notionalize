@@ -1,4 +1,5 @@
 import { DRAG_THRESHOLD, LONG_PRESS_MS } from '../../../shared/constants';
+import { swallowTouchTail } from '../../../shared/touch/swallowTouchTail';
 
 export interface PointerDragHandlers {
 	// Whether a press on this target may start a drag
@@ -11,11 +12,6 @@ export interface PointerDragHandlers {
 	onLongPress?: (evt: PointerEvent) => void;
 }
 
-// A click synthesized after a drag or a long press arrives late on a phone
-const CLICK_GUARD_MS = 300;
-// Compatibility mouse events of the touch whose pointer was just released
-const GUARDED_EVENTS = ['contextmenu', 'mousedown', 'mouseup', 'click'] as const;
-
 /**
  * Turns a press on the element into a drag: after a small move with a mouse or
  * pen, after a long press then a move with touch (so swipes keep scrolling the
@@ -23,6 +19,9 @@ const GUARDED_EVENTS = ['contextmenu', 'mousedown', 'mouseup', 'click'] as const
  * the click that follows a drag or a long press is swallowed.
  */
 export function trackPointerDrag(el: HTMLElement, handlers: PointerDragHandlers): void {
+	// The element may live in a popout window
+	const view = el.ownerDocument.defaultView ?? window;
+
 	el.addEventListener('pointerdown', down => {
 		if (down.button !== 0 || !handlers.canStart(down)) return;
 		const isTouch = down.pointerType === 'touch';
@@ -32,6 +31,11 @@ export function trackPointerDrag(el: HTMLElement, handlers: PointerDragHandlers)
 		let longPressed = false;
 		let dragging = false;
 		let timer = 0;
+
+		const swallowAfterRelease = (touch: boolean) => {
+			if (touch) swallowTouchTail(view);
+			else swallowNextClick(view);
+		};
 
 		const begin = () => {
 			dragging = true;
@@ -63,10 +67,10 @@ export function trackPointerDrag(el: HTMLElement, handlers: PointerDragHandlers)
 			if (evt.pointerId !== down.pointerId) return;
 			cleanup();
 			if (dragging) {
-				swallowSyntheticEvents(isTouch);
+				swallowAfterRelease(isTouch);
 				handlers.onEnd(evt);
 			} else if (longPressed) {
-				swallowSyntheticEvents(isTouch);
+				swallowAfterRelease(isTouch);
 				handlers.onLongPress?.(evt);
 			}
 		};
@@ -106,18 +110,13 @@ export function trackPointerDrag(el: HTMLElement, handlers: PointerDragHandlers)
 	});
 }
 
-// The compatibility mouse events of a released touch (contextmenu,
-// mousedown/mouseup/click) must not open the note or close the menu they open:
-// they are ignored for CLICK_GUARD_MS after the release. A mouse drag only
-// needs its click swallowed.
-function swallowSyntheticEvents(touch: boolean): void {
-	const types = touch ? GUARDED_EVENTS : ['click'];
+// A mouse drag must not open the note under its release: only the next click is
+// swallowed, then the guard leaves the board alone.
+function swallowNextClick(view: Window): void {
 	const swallow = (evt: MouseEvent) => {
 		evt.preventDefault();
 		evt.stopPropagation();
 	};
-	for (const type of types) window.addEventListener(type, swallow, true);
-	window.setTimeout(() => {
-		for (const type of types) window.removeEventListener(type, swallow, true);
-	}, CLICK_GUARD_MS);
+	view.addEventListener('click', swallow, { capture: true, once: true });
+	window.setTimeout(() => view.removeEventListener('click', swallow, true), 0);
 }
