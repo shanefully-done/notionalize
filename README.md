@@ -140,6 +140,8 @@ Every feature is a toggle in _Settings → Notionalize_, with a link to its page
 | Editor        | [Mentions in titles](docs/features/title-mention.md)                          | On      |              |
 | Visual tweaks | The six tweaks above                                                          | Off     |              |
 
+On phones and tablets, the board, the timeline and tag colors open their menus with a long press instead of a right click, controls that appear on hover are always visible, and the select picker opens as a bottom sheet on a phone. Each feature's page says what to expect.
+
 ---
 
 ## Installation

@@ -77,7 +77,7 @@ What the scoped plugin can't clean up, the feature does in `onunload`: DOM it ad
 ## Services and shared code
 
 - **Services** (`src/services/`) are always loaded and never toggled: `icons/IconStore`, `colors/` (`ColorStore`, palette), `select-picker/`. Features depend on them, never on each other. Each has its `AGENTS.md`.
-- **Shared code** (`src/shared/`) is used by several features but is never a feature: `bases-context/` (the only module patching Bases' `updateCurrentFile`), `entries/` (what the board and timeline views share), `constants.ts` (class names set by one feature and read by another).
+- **Shared code** (`src/shared/`) is used by several features but is never a feature: `bases-context/` (the only module patching Bases' `updateCurrentFile`), `entries/` (what the board and timeline views share), `touch/` (what a touch synthesizes after a long press opened a menu or a drag ended, swallowed so the menu stays open), `constants.ts` (class names set by one feature and read by another, and the touch constants `DRAG_THRESHOLD`, `LONG_PRESS_MS`, `TOUCH_TAIL_MAX_MS`).
 - **Helpers** (`src/utils/`): file and folder renames, folder notes, platform checks, base content.
 
 ## Styles
