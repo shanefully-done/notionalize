@@ -13,7 +13,7 @@ A board view for bases: one column per value of a property, cards dragged from o
 - "New" at the bottom of a column creates a note with that value.
 - Draw a rectangle from an empty area to select cards, or Shift/Cmd-click them. Backspace deletes the selection, Escape clears it.
 - Right-click a card: open in a new tab, open to the right, rename, delete.
-- Select values on a card open the [select picker](select-property.md). Column colors are shared with the select chips.
+- Select values on a card open the [select picker](select-property.md). Column colors are shared with the select chips; a tags column takes its [tag color](tag-colors.md) (a picked color first, else the generated one with auto tag colors).
 
 ## Settings
 

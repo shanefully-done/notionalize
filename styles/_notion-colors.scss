@@ -128,6 +128,19 @@ body {
 			--notional-color-rgb: var(--notional-#{$name}-rgb);
 		}
 	}
+	// Generated tag colors: the opaque background's channels, per theme
+	@each $name, $colors in $auto-tag-light {
+		&[data-notion-color='auto-#{$name}'] {
+			--notional-color-rgb: #{rgb-triplet(list.nth($colors, 2))};
+		}
+	}
+	.theme-dark & {
+		@each $name, $colors in $auto-tag-dark {
+			&[data-notion-color='auto-#{$name}'] {
+				--notional-color-rgb: #{rgb-triplet(list.nth($colors, 2))};
+			}
+		}
+	}
 }
 
 // Obsidian's tag look in a Notion color: text in the color, background the

@@ -1,4 +1,5 @@
 import type { App, BasesPropertyId } from 'obsidian';
+import type { ColorStore } from '../../../services/colors/ColorStore';
 import type { IconStore } from '../../../services/icons/IconStore';
 import { CLASSES } from '../constants';
 import { dayDiff } from '../dates/dayDiff';
@@ -43,7 +44,7 @@ export function renderBar(
 	dayWidth: number,
 	exact: boolean,
 	properties: BasesPropertyId[],
-	colorMap: Record<string, string>,
+	colors: ColorStore,
 	iconStore: IconStore,
 	onEditSelect: EditSelectHandler,
 ): HTMLElement {
@@ -64,6 +65,6 @@ export function renderBar(
 	const content = bar.createDiv({ cls: CLASSES.barContent });
 	const label = content.createDiv({ cls: CLASSES.barLabel });
 	renderEntryTitle(app, label, row.file, iconStore, CLASSES.barTitle);
-	renderBarProperties(app, label, row.entry, properties, colorMap, onEditSelect, PROPERTY_CLASSES);
+	renderBarProperties(app, label, row.entry, properties, colors, onEditSelect, PROPERTY_CLASSES);
 	return bar;
 }

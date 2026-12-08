@@ -62,7 +62,8 @@ a.tag[data-notion-color] {
 // background from the generated color maps, not the palette's translucent look
 @each $name in map.keys($auto-tag-light) {
 	a.tag[data-notion-color='auto-#{$name}'],
-	.multi-select-pill[data-notion-color='auto-#{$name}'] {
+	.multi-select-pill[data-notion-color='auto-#{$name}'],
+	.notional-tag-chip[data-notion-color='auto-#{$name}'] {
 		--notional-auto-tag-bg: var(--notional-auto-tag-#{$name}-bg);
 		--notional-auto-tag-text: var(--notional-auto-tag-#{$name}-text);
 	}
@@ -77,6 +78,11 @@ a.tag[data-notion-color^='auto-'] {
 		background-color: var(--notional-auto-tag-bg);
 		color: var(--notional-auto-tag-text);
 	}
+}
+
+.notional-tag-chip[data-notion-color^='auto-'] {
+	background-color: var(--notional-auto-tag-bg);
+	color: var(--notional-auto-tag-text);
 }
 
 .metadata-property-value .multi-select-pill.multi-select-pill[data-notion-color^='auto-'] {

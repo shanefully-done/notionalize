@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { AUTO_TAG_COLORS } from '../../../src/features/tag-colors/constants';
-import { getAutoTagColor } from '../../../src/features/tag-colors/getAutoTagColor';
+import { AUTO_TAG_COLORS } from '../../../src/services/colors/constants';
+import { getAutoTagColor } from '../../../src/services/colors/getAutoTagColor';
 
 describe('getAutoTagColor', () => {
 	it('gives a tag a stable color, the same after a restart', () => {

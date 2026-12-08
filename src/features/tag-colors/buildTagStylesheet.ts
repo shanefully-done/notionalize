@@ -1,4 +1,4 @@
-import { AUTO_COLOR_PREFIX } from './constants';
+import { AUTO_COLOR_PREFIX } from '../../services/colors/constants';
 
 // Editor hashtags carry "cm-tag-<tag>" with only ASCII letters, digits and '-' kept
 function editorClass(tag: string): string {

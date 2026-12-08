@@ -12,7 +12,6 @@ import { decorateTags } from './decorateTags';
 import { findTagElement } from './findTagElement';
 import { readTagName } from './readTagName';
 import { readVaultTagNames } from './readVaultTagNames';
-import { resolveTagColor } from './resolveTagColor';
 import { TagSuggestModal } from './TagSuggestModal';
 
 // What the feature adds to one window (main or popout)
@@ -39,8 +38,6 @@ export class TagColorsFeature extends Feature {
 			if (this.auto()) this.updateStylesheets();
 		}));
 
-		// A per-tag choice is ignored while auto: don't offer the picker then
-		if (this.auto()) return;
 		this.plugin.addCommand({
 			id: 'set-tag-color',
 			name: 'Set tag color',
@@ -53,7 +50,7 @@ export class TagColorsFeature extends Feature {
 		activeDocument.querySelectorAll(`.${CLASSES.paletteAnchor}`).forEach(el => el.remove());
 	}
 
-	// Colors are generated from the tag name, on every device: read on each use
+	// Generated colors are the fallback: a picked color always wins (ColorStore.tagColor)
 	private auto(): boolean {
 		return this.ctx.settings.get().autoTagColors;
 	}
@@ -67,9 +64,8 @@ export class TagColorsFeature extends Feature {
 		const observer = new MutationObserver(mutations => this.onMutations(mutations));
 		observer.observe(doc.body, { childList: true, subtree: true });
 		this.windows.set(doc, { sheet, observer });
-		decorateTags(doc.body, this.colors.map, this.auto());
-		// A per-tag choice is ignored while auto: no palette on tags then
-		if (!this.auto()) this.registerDomEvent(doc, 'contextmenu', evt => this.onContextMenu(evt), true);
+		decorateTags(doc.body, this.colors);
+		this.registerDomEvent(doc, 'contextmenu', evt => this.onContextMenu(evt), true);
 	}
 
 	// Tags of a window back to their native look
@@ -85,17 +81,19 @@ export class TagColorsFeature extends Feature {
 	/** Re-applies the colors in every window (after a color change). */
 	private refresh(): void {
 		this.updateStylesheets();
-		for (const [doc] of this.windows) decorateTags(doc.body, this.colors.map, this.auto());
+		for (const [doc] of this.windows) decorateTags(doc.body, this.colors);
 	}
 
-	// Editor hashtag rules of the current mode, in the color of every tag:
-	// the stored map's, or one generated from the name of each vault tag
+	// Editor hashtag rules: one per colored tag, from the picked colors and,
+	// while auto is on, the generated color of every vault tag
 	private tagStylesheet(): string {
-		if (!this.auto()) return buildTagStylesheet(this.colors.map);
 		const colorMap: Record<string, string> = {};
-		for (const tag of readVaultTagNames(this.app)) {
-			const color = resolveTagColor(tag, this.colors.map, true);
-			if (color) colorMap[tag.toLowerCase()] = color;
+		for (const [tag, color] of Object.entries(this.colors.map)) colorMap[tag] = color;
+		if (this.auto()) {
+			for (const tag of readVaultTagNames(this.app)) {
+				const color = this.colors.tagColor(tag);
+				if (color) colorMap[tag.toLowerCase()] = color;
+			}
 		}
 		return buildTagStylesheet(colorMap);
 	}
@@ -118,9 +116,8 @@ export class TagColorsFeature extends Feature {
 				if (node.instanceOf(Element)) roots.add(node);
 			});
 		}
-		const auto = this.auto();
 		roots.forEach(root => {
-			if (root.isConnected) decorateTags(root, this.colors.map, auto);
+			if (root.isConnected) decorateTags(root, this.colors);
 		});
 	}
 

@@ -18,7 +18,7 @@ export class TimelineFeature extends Feature {
 	onload() {
 		const { colors, icons, selectPicker } = this.ctx.services;
 		const deps: TimelineDeps = {
-			getColorMap: () => colors.map,
+			colors,
 			iconStore: icons,
 			openSelectPicker: (anchor, fmKey, file, onChange) => selectPicker.openPicker(anchor, fmKey, file, onChange),
 		};

@@ -1,6 +1,7 @@
 import { BasesView, Keymap, Notice, parsePropertyId } from 'obsidian';
 import { toMoment } from './dates/toMoment';
 import type { BasesPropertyId, BasesSortConfig, HoverPopover, HoverParent, QueryController, TFile } from 'obsidian';
+import type { ColorStore } from '../../services/colors/ColorStore';
 import type { IconStore } from '../../services/icons/IconStore';
 import {
 	CLASSES, DEFAULT_TIMED_MINUTES, DEFAULT_ZOOM, EDGE_EXTEND_THRESHOLD, MAX_RANGE_DAYS, MINUTE_STEP, OPTION_KEYS, ORDER_PROPERTY, ORDER_PROPERTY_ID, RANGE_PADDING_DAYS,
@@ -67,7 +68,7 @@ interface DateChange {
 }
 
 export interface TimelineDeps {
-	getColorMap: () => Record<string, string>;
+	colors: ColorStore;
 	iconStore: IconStore;
 	// Opens the select/status picker (select-property feature); onChange fires before the write
 	openSelectPicker: (anchor: HTMLElement, fmKey: string, file: TFile, onChange: (value: string) => void) => void;
@@ -103,6 +104,7 @@ export class TimelineView extends BasesView implements HoverParent {
 	private lastWidth = 0;
 	private resizeObserver: ResizeObserver | null = null;
 	private unsubscribeIcons: (() => void) | null = null;
+	private unsubscribeColors: (() => void) | null = null;
 	// Selection before the current rectangle (additive marquee)
 	private marqueeBase: string[] = [];
 	// Selected note paths (kept across re-renders)
@@ -132,6 +134,8 @@ export class TimelineView extends BasesView implements HoverParent {
 		this.resizeObserver.observe(this.containerEl);
 		// Icon picked/removed (from here or elsewhere) → refresh titles
 		this.unsubscribeIcons = this.deps.iconStore.onChange(() => this.onDataUpdated());
+		// Color picked or auto tag colors toggled → refresh chips and tag bars
+		this.unsubscribeColors = this.deps.colors.onChange(() => this.onDataUpdated());
 
 		// The container (not re-rendered) holds focus so keyboard shortcuts survive re-renders
 		this.containerEl.addClass(CLASSES.host);
@@ -145,6 +149,8 @@ export class TimelineView extends BasesView implements HoverParent {
 		this.resizeObserver = null;
 		this.unsubscribeIcons?.();
 		this.unsubscribeIcons = null;
+		this.unsubscribeColors?.();
+		this.unsubscribeColors = null;
 		clearBodyDragState();
 		this.containerEl.removeClass(CLASSES.host);
 		this.containerEl.removeAttribute('tabindex');
@@ -381,10 +387,10 @@ export class TimelineView extends BasesView implements HoverParent {
 		// End edge as a time: the default length of a timed note, the next midnight of a date-only one
 		const resizeEnd = !this.hours ? row.end : row.timed ? end : addDays(startOfDay(row.end), 1);
 		const bar = renderBar(
-			this.app, track, row, this.range, this.dayWidth, exact, properties, this.deps.getColorMap(), this.deps.iconStore,
+			this.app, track, row, this.range, this.dayWidth, exact, properties, this.deps.colors, this.deps.iconStore,
 			// Optimistic update: the chip changes immediately, Bases re-renders once the note is written
 			(group, fmKey) => this.deps.openSelectPicker(group, fmKey, row.file, value => {
-				renderSelectChip(group, value, this.deps.getColorMap(), CLASSES.editableProp);
+				renderSelectChip(group, value, this.deps.colors.map, CLASSES.editableProp);
 			}),
 		);
 		const title = bar.querySelector<HTMLElement>(`.${CLASSES.barTitle}`);

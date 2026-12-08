@@ -14,7 +14,7 @@ Give tags a color, the same palette as the select chips.
 
 *Settings → Notionalize → Properties*, on by default.
 
-- **Auto tag colors** (off by default): each tag gets a color generated from its name, the same on every device and across restarts. While it is on, the **Change color** item and the **Set tag color** command are hidden, and the color picked for a tag before is ignored.
+- **Auto tag colors** (off by default): every tag without a picked color gets one generated from its name, the same on every device and across restarts. A color picked with **Change color** or **Set tag color** still wins; clear it (the **No color** swatch) to fall back to the generated one.
 
 ## What it writes
 
@@ -22,8 +22,9 @@ The tag colors picked by hand, in the plugin's `data.json` (`selectColors`, shar
 
 ## Limits
 
-- Auto tag colors has 9 colors for all tags: a renamed tag changes color, and two tags can share one.
-- The editor shows an auto color once the tag is in the vault's tag list (a brand-new tag colors on its next save).
+- Auto tag colors has 9 colors for all tags: renaming a tag without a picked color changes it, and two tags can share one.
+- The editor shows a generated color once the tag is in the vault's tag list (a brand-new tag colors on its next save).
+- Tag columns of a board and tag values on board cards and timeline bars use the same colors.
 
 ## Network
 
