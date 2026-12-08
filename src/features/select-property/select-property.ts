@@ -91,6 +91,12 @@ export class SelectPropertyFeature extends Feature {
 
 	// A new active file: the seeds of a .base come next (refreshCurrentBase)
 	private onFileOpen(file: TFile | null) {
+		this.watchActiveLeaf(file);
+	}
+
+	// Scans the active leaf and watches it: a base's view content (cells) or a note's
+	// properties. Also used after an inline edit, which needed the observer off.
+	private watchActiveLeaf(file: TFile | null) {
 		this.stopObserving();
 		if (!file) return;
 
@@ -134,15 +140,15 @@ export class SelectPropertyFeature extends Feature {
 		this.picker.dismissDropdown();
 	}
 
-	// No observer while editing; on blur it watches the leaf again (note properties)
+	// No observer while editing; on blur it scans and watches the leaf again (base
+	// cells or note properties, like a file open), so later writes still re-render
 	private enterInlineEdit(td: HTMLElement) {
 		const ce = td.querySelector<HTMLElement>(SELECTORS.contentEditable);
 		if (!ce) return;
 		this.stopObserving();
 		this.endInlineEdit = startInlineEdit(td, ce, () => {
 			this.endInlineEdit = null;
-			const container = this.app.workspace.getLeaf(false)?.view?.containerEl;
-			if (container) this.startObserving(container, () => markNoteProperties(container, this.app, this.colorMap));
+			this.watchActiveLeaf(this.app.workspace.getActiveFile());
 		});
 	}
 }
