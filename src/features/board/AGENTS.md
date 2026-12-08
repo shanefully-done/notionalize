@@ -13,6 +13,7 @@ Notion-like board view for Bases (`notional-board`): one column per value of a p
 - `renderSelectionBar` puts a `.notional-board-selection-bar` in the host (the board has no header control area of its own); `applySelection` adds `.has-selection` to it while the selection is non-empty. It holds a `trash-2` button labelled "Delete selected notes" that runs the same `confirmDelete` as Backspace. CSS shows the bar only under `@media (hover: none)`; desktop keeps the key.
 - Phone column width: `layout/resolveColumnWidth.ts` caps the saved width to `window.innerWidth - PHONE_COLUMN_MARGIN` (40) when `Platform.isPhone`, else returns it (default 260 when unset). The `resize` listener re-applies the var on rotation. There is no column resize handle: the width is the `columnWidth` view option slider, left as is.
 - `styles/board.scss`: `-webkit-user-select: none` and `-webkit-touch-callout: none` on the root, the cards and the column headers (an iOS callout cancels the drag), `overscroll-behavior-x: contain` on the board scroller (an edge swipe must not become the drawer's back gesture).
+- Tag columns (and tag values on cards, through the shared `renderBarProperties`) take `colors.tagColor`: a picked color first, else the one generated while auto tag colors is on. Select/status chips stay on `colors.get`.
 
 ## Limits
 - Turning off relies on Bases internals of the base's controller (`view`, `viewContainerEl`, `update`, `clearError`, `getViewConfig`, `query`), see `src/shared/entries/lifecycle/types.ts`.

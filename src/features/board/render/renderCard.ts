@@ -1,4 +1,5 @@
 import type { App, BasesEntry, BasesPropertyId } from 'obsidian';
+import type { ColorStore } from '../../../services/colors/ColorStore';
 import type { IconStore } from '../../../services/icons/IconStore';
 import { renderEntryTitle } from '../../../shared/entries/render/renderEntryTitle';
 import { renderBarProperties } from '../../../shared/entries/render/renderBarProperties';
@@ -16,7 +17,7 @@ const PROPERTY_CLASSES: PropertyClasses = {
 export interface CardOptions {
 	app: App;
 	iconStore: IconStore;
-	colorMap: Record<string, string>;
+	colors: ColorStore;
 	// Visible properties shown under the title
 	properties: BasesPropertyId[];
 	imageProperty: BasesPropertyId | null;
@@ -37,6 +38,6 @@ export function renderCard(parent: HTMLElement, entry: BasesEntry, options: Card
 
 	const body = card.createDiv({ cls: CLASSES.cardBody });
 	renderEntryTitle(options.app, body, entry.file, options.iconStore, CLASSES.cardTitle);
-	renderBarProperties(options.app, body, entry, options.properties, options.colorMap, options.onEditSelect, PROPERTY_CLASSES);
+	renderBarProperties(options.app, body, entry, options.properties, options.colors, options.onEditSelect, PROPERTY_CLASSES);
 	return card;
 }

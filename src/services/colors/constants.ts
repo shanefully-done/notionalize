@@ -14,6 +14,16 @@ export const NOTION_COLORS: NotionColor[] = [
 // Key of the value → color map in the plugin data.json
 export const STORAGE_KEY = 'selectColors';
 
+// Colors that auto tag colors generates from a tag name, in hash cycle order
+export const AUTO_TAG_COLORS = [
+	'gray', 'brown', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink', 'red',
+] as const;
+export type AutoTagColor = typeof AUTO_TAG_COLORS[number];
+
+// Marks a generated color in data-notion-color ("auto-gray"), so its opaque
+// styling (styles/tag-colors.scss) never meets the palette's translucent one
+export const AUTO_COLOR_PREFIX = 'auto-';
+
 // All class names, no leading dot
 export const CLASSES = {
 	// Value chip

@@ -14,7 +14,7 @@ A board view for bases: one column per value of a property, cards dragged from o
 - Draw a rectangle from an empty area to select cards, or Shift/Cmd-click them. Backspace deletes the selection, Escape clears it.
 - Right-click a card, or hold it on a touch screen, for its menu: open in a new tab, open to the right, select, rename, delete.
 - "Select" in a card's menu adds the note to the selection and "Deselect" removes it (touch screens have no Shift/Cmd-click). While notes are selected, a Delete button sits at the board's top right on a touch screen.
-- Select values on a card open the [select picker](select-property.md). Column colors are shared with the select chips.
+- Select values on a card open the [select picker](select-property.md). Column colors are shared with the select chips; a tags column takes its [tag color](tag-colors.md) (a picked color first, else the generated one with auto tag colors).
 
 ## On a phone
 
