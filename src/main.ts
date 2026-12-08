@@ -39,7 +39,7 @@ export default class NotionalPlugin extends Plugin {
 		);
 		this.features.loadAll();
 
-		this.addSettingTab(new NotionalSettingTab(this.app, this, data.settings, () => data.saveSettings(), this.features));
+		this.addSettingTab(new NotionalSettingTab(this.app, this, colors, data.settings, () => data.saveSettings(), this.features));
 
 		// Plugins adding icons (registerIconPack) register again on each load of Notionalize
 		this.app.workspace.trigger('notionalize:loaded', this);

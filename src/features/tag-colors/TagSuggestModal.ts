@@ -2,6 +2,7 @@ import { FuzzySuggestModal } from 'obsidian';
 import type { App, FuzzyMatch } from 'obsidian';
 import { chipClass } from '../../services/colors/constants';
 import type { ColorStore } from '../../services/colors/ColorStore';
+import { readVaultTagNames } from './readVaultTagNames';
 
 /** Lists the vault tags (shown with their color) to pick one to color. */
 export class TagSuggestModal extends FuzzySuggestModal<string> {
@@ -16,9 +17,7 @@ export class TagSuggestModal extends FuzzySuggestModal<string> {
 	}
 
 	getItems(): string[] {
-		// getTags() is not in the public typings: "#tag" → count
-		const cache = this.app.metadataCache as unknown as { getTags: () => Record<string, number> };
-		return Object.keys(cache.getTags()).map(tag => tag.replace(/^#/, '')).sort((a, b) => a.localeCompare(b));
+		return readVaultTagNames(this.app).sort((a, b) => a.localeCompare(b));
 	}
 
 	getItemText(tag: string): string {

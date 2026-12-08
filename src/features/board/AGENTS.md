@@ -8,6 +8,7 @@ Notion-like board view for Bases (`notional-board`): one column per value of a p
 ## Implementation
 - Registered through `registerFeatureBasesView` (`src/shared/entries/lifecycle/`), with a hover link source.
 - `BoardView` gets its services as deps (colors, icons, select picker and its options), never another feature.
+- Tag columns (and tag values on cards, through the shared `renderBarProperties`) take `colors.tagColor`: a picked color first, else the one generated while auto tag colors is on. Select/status chips stay on `colors.get`.
 
 ## Limits
 - Turning off relies on Bases internals of the base's controller (`view`, `viewContainerEl`, `update`, `clearError`, `getViewConfig`, `query`), see `src/shared/entries/lifecycle/types.ts`.

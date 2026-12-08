@@ -7,7 +7,7 @@ Notion-like timeline view for Bases (`notional-timeline`): one bar per dated not
 
 ## Implementation
 - Registered through `registerFeatureBasesView` (`src/shared/entries/lifecycle/`), with a hover link source.
-- `TimelineView` gets its services as deps (colors, icons, select picker), never another feature.
+- `TimelineView` gets its services as deps (colors, icons, select picker), never another feature. It re-renders on `colors.onChange` (a color picked, a setting that changes how tags resolve). Tag values on bars take `colors.tagColor`; select/status chips stay on `colors.get`.
 
 ## Limits
 - Turning off relies on Bases internals of the base's controller (`view`, `viewContainerEl`, `update`, `clearError`, `getViewConfig`, `query`), see `src/shared/entries/lifecycle/types.ts`.

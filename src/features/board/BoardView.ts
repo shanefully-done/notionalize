@@ -163,7 +163,7 @@ export class BoardView extends BasesView implements HoverParent {
 		for (const column of columns) if (!isHidden(column)) this.renderColumn(root, canvas, column, ctx);
 		renderHiddenColumns(
 			canvas,
-			columns.filter(isHidden).map(column => ({ column, label: this.columnLabel(column, ctx), color: this.columnColor(column) })),
+			columns.filter(isHidden).map(column => ({ column, label: this.columnLabel(column, ctx), color: this.columnColor(column, ctx) })),
 			normalizeKey(source.property),
 			ctx.isTag,
 			(item, evt) => showHiddenColumnMenu(evt, () => this.setHidden(item.label, false)),
@@ -192,7 +192,7 @@ export class BoardView extends BasesView implements HoverParent {
 	}
 
 	private renderColumn(root: HTMLElement, canvas: HTMLElement, column: Column, ctx: BoardContext): void {
-		const color = this.columnColor(column);
+		const color = this.columnColor(column, ctx);
 		const els = renderColumn(canvas, column, {
 			color,
 			propertyKey: normalizeKey(ctx.source.property),
@@ -202,7 +202,7 @@ export class BoardView extends BasesView implements HoverParent {
 		});
 
 		const pickColor = column.key === NONE_KEY ? null : () => {
-			openColorPalette(els.chip, color, picked => void this.deps.colors.set(column.label, picked));
+			openColorPalette(els.chip, this.deps.colors.get(column.label), picked => void this.deps.colors.set(column.label, picked));
 		};
 		if (pickColor) {
 			els.chip.addEventListener('click', evt => {
@@ -233,7 +233,7 @@ export class BoardView extends BasesView implements HoverParent {
 			const card = renderCard(els.cards, entry, {
 				app: this.app,
 				iconStore: this.deps.iconStore,
-				colorMap: this.deps.colors.map,
+				colors: this.deps.colors,
 				properties,
 				imageProperty,
 				// Optimistic update: the chip changes immediately, Bases re-renders once the note is written
@@ -368,8 +368,10 @@ export class BoardView extends BasesView implements HoverParent {
 		return column.key === NONE_KEY ? `No ${ctx.propertyLabel}` : column.label;
 	}
 
-	private columnColor(column: Column): string | null {
-		return column.key === NONE_KEY ? null : this.deps.colors.get(column.label);
+	// Tag columns take the tag color: picked first, else generated (auto tag colors)
+	private columnColor(column: Column, ctx: BoardContext): string | null {
+		if (column.key === NONE_KEY) return null;
+		return ctx.isTag ? this.deps.colors.tagColor(column.label) : this.deps.colors.get(column.label);
 	}
 
 	private setHidden(label: string, hide: boolean): void {

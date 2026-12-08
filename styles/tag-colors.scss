@@ -58,6 +58,44 @@ a.tag[data-notion-color] {
 	}
 }
 
+// Auto tag colors (data-notion-color="auto-<name>"): opaque text and
+// background from the generated color maps, not the palette's translucent look
+@each $name in map.keys($auto-tag-light) {
+	a.tag[data-notion-color='auto-#{$name}'],
+	.multi-select-pill[data-notion-color='auto-#{$name}'],
+	.notional-tag-chip[data-notion-color='auto-#{$name}'] {
+		--notional-auto-tag-bg: var(--notional-auto-tag-#{$name}-bg);
+		--notional-auto-tag-text: var(--notional-auto-tag-#{$name}-text);
+	}
+}
+
+a.tag[data-notion-color^='auto-'] {
+	background-color: var(--notional-auto-tag-bg);
+	color: var(--notional-auto-tag-text);
+	border-color: transparent;
+
+	&:hover {
+		background-color: var(--notional-auto-tag-bg);
+		color: var(--notional-auto-tag-text);
+	}
+}
+
+.notional-tag-chip[data-notion-color^='auto-'] {
+	background-color: var(--notional-auto-tag-bg);
+	color: var(--notional-auto-tag-text);
+}
+
+.metadata-property-value .multi-select-pill.multi-select-pill[data-notion-color^='auto-'] {
+	--pill-color: var(--notional-auto-tag-text);
+	--pill-color-hover: var(--notional-auto-tag-text);
+	--pill-color-remove: var(--notional-auto-tag-text);
+	--pill-color-remove-hover: var(--notional-auto-tag-text);
+	--pill-background: var(--notional-auto-tag-bg);
+	--pill-background-hover: var(--notional-auto-tag-bg);
+	--pill-border-color: transparent;
+	--pill-border-color-hover: transparent;
+}
+
 // Invisible anchor of the palette opened from the "Set tag color" command
 .notional-tag-palette-anchor {
 	position: fixed;

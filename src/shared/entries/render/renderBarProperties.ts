@@ -1,7 +1,7 @@
 import { HTMLValue, ImageValue, LinkValue, ListValue, StringValue, UrlValue, parsePropertyId } from 'obsidian';
 import type { App, BasesEntry, BasesPropertyId, Value } from 'obsidian';
 import { ATTRS, chipClass } from '../../../services/colors/constants';
-import { getColor } from '../../../services/colors/getColor';
+import type { ColorStore } from '../../../services/colors/ColorStore';
 import { normalizeKey } from '../../../services/select-picker/seeds/normalizeKey';
 import { renderSelectChip } from './renderSelectChip';
 
@@ -25,23 +25,23 @@ export interface PropertyClasses {
 	editable: string;
 }
 
-function renderValue(app: App, parent: HTMLElement, value: Value, colorMap: Record<string, string>, classes: PropertyClasses): void {
+function renderValue(app: App, parent: HTMLElement, value: Value, colors: ColorStore, classes: PropertyClasses): void {
 	if (value instanceof ListValue) {
-		for (let i = 0; i < value.length(); i++) renderValue(app, parent, value.get(i), colorMap, classes);
+		for (let i = 0; i < value.length(); i++) renderValue(app, parent, value.get(i), colors, classes);
 		return;
 	}
 	if (!value.isTruthy()) return;
 	if (isChipValue(value)) {
 		const raw = value.toString();
-		// Tags come as "#name": tag pill in the tag's color
+		// Tags come as "#name": tag pill in the tag's color (picked, else generated)
 		if (raw.startsWith('#')) {
 			const text = raw.slice(1);
-			const color = getColor(colorMap, text);
+			const color = colors.tagColor(text);
 			const chip = parent.createSpan({ cls: TAG_CHIP_CLASS, text });
 			if (color) chip.setAttribute(ATTRS.notionColor, color);
 			return;
 		}
-		parent.createSpan({ cls: chipClass(getColor(colorMap, raw)), text: raw });
+		parent.createSpan({ cls: chipClass(colors.get(raw)), text: raw });
 		return;
 	}
 	const el = parent.createSpan({ cls: classes.prop });
@@ -61,7 +61,7 @@ export function renderBarProperties(
 	parent: HTMLElement,
 	entry: BasesEntry,
 	properties: BasesPropertyId[],
-	colorMap: Record<string, string>,
+	colors: ColorStore,
 	onEditSelect: EditSelectHandler,
 	classes: PropertyClasses,
 ): void {
@@ -75,14 +75,14 @@ export function renderBarProperties(
 
 		const { type, name } = parsePropertyId(prop);
 		if (type === 'note' && value.isTruthy() && isChipValue(value)) {
-			renderSelectChip(group, value.toString(), colorMap, classes.editable);
+			renderSelectChip(group, value.toString(), colors.map, classes.editable);
 			group.addEventListener('click', evt => {
 				evt.stopPropagation();
 				onEditSelect(group, name);
 			});
 			continue;
 		}
-		renderValue(app, group, value, colorMap, classes);
+		renderValue(app, group, value, colors, classes);
 		if (!group.hasChildNodes()) group.remove();
 	}
 	if (!wrap.hasChildNodes()) wrap.remove();
