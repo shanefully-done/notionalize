@@ -17,5 +17,13 @@ body.theme-light:where(.notional-feature-tweak-accent) {
 // Lighter accent in dark mode
 body.theme-dark:where(.notional-feature-tweak-accent) {
   --accent-l: 70%;
-  --interactive-accent: color-mix(in srgb, var(--color-accent) 50%, transparent);
+  // Plain color first: color-mix() is missing before iOS 16.2 / Chrome 111,
+  // where accent-filled controls would otherwise lose their background
+  --interactive-accent: var(--color-accent);
+}
+
+@supports (color: color-mix(in srgb, red, blue)) {
+  body.theme-dark:where(.notional-feature-tweak-accent) {
+    --interactive-accent: color-mix(in srgb, var(--color-accent) 50%, transparent);
+  }
 }

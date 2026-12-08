@@ -13,8 +13,17 @@ A timeline view for bases: one bar per dated note, to move, resize and reorder, 
 - Drag a bar up or down to reorder notes sharing the same sort: the manual order is added to the view sort.
 - Zoom: **Hour**, **Day**, **Week**, **Month** or **All**, and **Today** to come back to today. The timeline grows when you scroll to its ends.
 - The list on the left can be resized by its edge, or collapsed. Click the last row at a date to create a note there.
-- Right-click a bar or a title: open in a new tab, open to the right, rename, delete.
+- Right-click a bar or a title: open in a new tab, open to the right, select, rename, delete.
 - Select values on a bar open the [select picker](select-property.md). Note icons show with the [Icons](icons.md) feature.
+
+On a phone or tablet:
+
+- Long-press a bar or a title to open its menu: **Select** adds the note to the selection, **Deselect** removes it. While notes are selected, **Delete** appears in the toolbar.
+- Long-press a bar, then drag up or down to reorder it, or sideways to move it. A short bar can only be moved: its ends are too close to grab separately.
+- The bars' resize handles are always visible, and a long press on one resizes the bar.
+- Tap an empty track once to show where the note will go, then tap inside that outline to create it; tap elsewhere in the row to move the outline.
+- On a phone, the list starts collapsed to leave room for the timeline; **Show list** opens it.
+- The **Scroll to item** arrow is always shown.
 
 ## Settings
 

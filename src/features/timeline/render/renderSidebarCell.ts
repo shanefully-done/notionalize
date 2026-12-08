@@ -4,6 +4,7 @@ import type { IconStore } from '../../../services/icons/IconStore';
 import { CLASSES } from '../constants';
 import type { Row } from '../layout/types';
 import { renderEntryTitle } from '../../../shared/entries/render/renderEntryTitle';
+import { attachLongPress } from '../interactions/attachLongPress';
 
 export interface SidebarCellHandlers {
 	onOpen: (evt: MouseEvent) => void;
@@ -34,9 +35,11 @@ export function renderSidebarCell(
 	const title = renderEntryTitle(app, cell, row.file, iconStore, CLASSES.sidebarTitle);
 	if (!handlers) return cell;
 
-	title.addEventListener('click', handlers.onOpen);
+	attachLongPress(title, {
+		onClick: handlers.onOpen,
+		onMenu: evt => handlers.onMenu(evt, title),
+	});
 	title.addEventListener('mouseover', evt => handlers.onHover(evt, title));
-	title.addEventListener('contextmenu', evt => handlers.onMenu(evt, title));
 	if (row.start) {
 		const locate = cell.createDiv({ cls: CLASSES.locate, attr: { 'aria-label': 'Scroll to item' } });
 		setIcon(locate, 'arrow-right');

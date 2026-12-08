@@ -14,14 +14,16 @@ $bar-radius: 6px;
 $title-font-size: 14px;
 
 .notional-timeline {
-	--notional-timeline-weekend: color-mix(in srgb, var(--background-primary), var(--text-normal) 3.5%);
-	--notional-timeline-line: color-mix(in srgb, var(--background-primary), var(--text-normal) 10%);
-	--notional-timeline-bar-bg: color-mix(in srgb, var(--background-primary), var(--text-normal) 7%);
-	--notional-timeline-bar-border: color-mix(in srgb, var(--background-primary), var(--text-normal) 16%);
-	--notional-timeline-bar-border-hover: color-mix(in srgb, var(--background-primary), var(--text-normal) 28%);
+	// Fallbacks for engines without color-mix (iOS < 16.2, Chrome < 111): a translucent
+	// grey works over both themes instead of the declarations being dropped
+	--notional-timeline-weekend: rgba(128, 128, 128, 0.035);
+	--notional-timeline-line: rgba(128, 128, 128, 0.1);
+	--notional-timeline-bar-bg: rgba(128, 128, 128, 0.07);
+	--notional-timeline-bar-border: rgba(128, 128, 128, 0.16);
+	--notional-timeline-bar-border-hover: rgba(128, 128, 128, 0.28);
 	--notional-timeline-bar-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 	// Selected bar: a grey fill, like Notion
-	--notional-timeline-selected-bg: color-mix(in srgb, var(--background-primary), var(--text-normal) 12%);
+	--notional-timeline-selected-bg: rgba(128, 128, 128, 0.12);
 	--notional-timeline-today: var(--color-red);
 	--notional-timeline-row-hover: var(--background-modifier-hover);
 
@@ -33,12 +35,31 @@ $title-font-size: 14px;
 	user-select: none;
 }
 
+@supports (color: color-mix(in srgb, red, blue)) {
+	.notional-timeline {
+		--notional-timeline-weekend: color-mix(in srgb, var(--background-primary), var(--text-normal) 3.5%);
+		--notional-timeline-line: color-mix(in srgb, var(--background-primary), var(--text-normal) 10%);
+		--notional-timeline-bar-bg: color-mix(in srgb, var(--background-primary), var(--text-normal) 7%);
+		--notional-timeline-bar-border: color-mix(in srgb, var(--background-primary), var(--text-normal) 16%);
+		--notional-timeline-bar-border-hover: color-mix(in srgb, var(--background-primary), var(--text-normal) 28%);
+		// Selected bar: a grey fill, like Notion
+		--notional-timeline-selected-bg: color-mix(in srgb, var(--background-primary), var(--text-normal) 12%);
+	}
+}
+
 // Light theme: white cards with a light border and a soft shadow below, grey when selected (Notion)
 .theme-light .notional-timeline {
 	--notional-timeline-bar-bg: var(--background-primary);
-	--notional-timeline-bar-border: color-mix(in srgb, var(--background-primary), var(--text-normal) 8%);
+	--notional-timeline-bar-border: rgba(128, 128, 128, 0.16);
 	--notional-timeline-bar-shadow: 0 2px 4px rgba(15, 15, 15, 0.05);
-	--notional-timeline-selected-bg: color-mix(in srgb, var(--background-primary), var(--text-normal) 5%);
+	--notional-timeline-selected-bg: rgba(128, 128, 128, 0.05);
+}
+
+@supports (color: color-mix(in srgb, red, blue)) {
+	.theme-light .notional-timeline {
+		--notional-timeline-bar-border: color-mix(in srgb, var(--background-primary), var(--text-normal) 8%);
+		--notional-timeline-selected-bg: color-mix(in srgb, var(--background-primary), var(--text-normal) 5%);
+	}
 }
 
 // "Bases layout" tweak: the timeline runs to the right edge of the view, the
@@ -428,6 +449,12 @@ $title-font-size: 14px;
 	}
 }
 
+@media (hover: none) {
+	.notional-timeline-locate {
+		opacity: 1;
+	}
+}
+
 .notional-timeline-track {
 	position: relative;
 	flex: none;
@@ -614,6 +641,32 @@ $title-font-size: 14px;
 	}
 }
 
+// Touch: always visible, and a 24 px hit area that reaches outside the thin grip
+@media (hover: none) {
+	.notional-timeline-handle {
+		// The visible grip stays 9 px wide; this transparent box extends the hit area
+		&::before {
+			content: '';
+			position: absolute;
+			top: 0;
+			bottom: 0;
+			width: 24px;
+		}
+
+		&::after {
+			opacity: 1;
+		}
+	}
+
+	.notional-timeline-handle--start::before {
+		right: 0;
+	}
+
+	.notional-timeline-handle--end::before {
+		left: 0;
+	}
+}
+
 .notional-timeline-tooltip {
 	position: absolute;
 	bottom: calc(100% + 6px);
@@ -663,6 +716,17 @@ $title-font-size: 14px;
 
 	.notional-timeline-track:hover > & {
 		opacity: 1;
+	}
+}
+
+// Touch: the first tap opens the ghost (a class), sticky hover must not show or hide it
+.notional-timeline-ghost.is-visible {
+	opacity: 1;
+}
+
+@media (hover: none) {
+	.notional-timeline-track:hover > .notional-timeline-ghost:not(.is-visible) {
+		opacity: 0;
 	}
 }
 
@@ -762,7 +826,14 @@ body.notional-timeline-dragging[data-notional-timeline-cursor='col-resize'] * {
 }
 
 .notional-timeline {
-	--notional-timeline-selected-row: color-mix(in srgb, transparent, var(--interactive-accent) 8%);
+	// Fallback for engines without color-mix (see the palette above)
+	--notional-timeline-selected-row: rgba(128, 128, 128, 0.08);
+}
+
+@supports (color: color-mix(in srgb, red, blue)) {
+	.notional-timeline {
+		--notional-timeline-selected-row: color-mix(in srgb, transparent, var(--interactive-accent) 8%);
+	}
 }
 
 .notional-timeline-bar.is-selected {
@@ -789,6 +860,21 @@ body.notional-timeline-dragging[data-notional-timeline-cursor='col-resize'] * {
 
 	&.is-visible {
 		opacity: 1;
+	}
+}
+
+// Touch has no keyboard: the hint loses its shortcut and the toolbar shows Delete
+.notional-timeline-toolbar-delete {
+	display: none;
+}
+
+@media (hover: none) {
+	.notional-timeline-selection-hint-shortcut {
+		display: none;
+	}
+
+	.notional-timeline-toolbar-delete.is-visible {
+		display: inline-flex;
 	}
 }
 

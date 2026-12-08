@@ -4,6 +4,7 @@ interface DropdownState {
 	dropdownTimer: number | null;
 	activeDropdown: HTMLElement | null;
 	activeTd: HTMLElement | null;
+	dropdownCleanup: (() => void) | null;
 }
 
 /**
@@ -11,6 +12,8 @@ interface DropdownState {
  * and clears related state. Mutates the state object in place.
  */
 export function dismissDropdown(state: DropdownState): void {
+	state.dropdownCleanup?.();
+	state.dropdownCleanup = null;
 	if (state.dropdownTimer !== null) {
 		window.clearTimeout(state.dropdownTimer);
 		state.dropdownTimer = null;

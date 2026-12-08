@@ -12,7 +12,11 @@ export interface CardDragOptions {
 	fromKey: string;
 	// Manual order allowed (no Bases sort): drops land between cards
 	canOrder: boolean;
+	// The grouped property can be written: without it a press only opens the menu
+	editable: boolean;
 	onDragState: (dragging: boolean) => void;
+	// Touch long press without a move: the card menu, at the pointer
+	onLongPress: (evt: PointerEvent) => void;
 	// index: position among the other cards of the target column
 	// copy: Alt/Option held on drop (keep the card in its column too)
 	onDrop: (toKey: string, index: number, copy: boolean) => void;
@@ -27,10 +31,11 @@ function otherCards(column: HTMLElement, card: HTMLElement): HTMLElement[] {
 /**
  * Drags a card to a place in a column (another one, or its own to reorder).
  * The target column is highlighted and a line shows where the card lands;
- * holding Alt/Option copies instead of moving (multi-value properties).
+ * holding Alt/Option copies instead of moving (multi-value properties). A
+ * touch long press without a move opens the card menu instead.
  */
 export function attachCardDrag(options: CardDragOptions): void {
-	const { card, root } = options;
+	const { card, root, editable } = options;
 	let ghost: Ghost | null = null;
 	let target: HTMLElement | null = null;
 	let line: HTMLElement | null = null;
@@ -79,8 +84,13 @@ export function attachCardDrag(options: CardDragOptions): void {
 	};
 
 	trackPointerDrag(card, {
-		canStart: evt => !(evt.target as HTMLElement).closest('.clickable-icon, .notional-icon'),
+		// Readonly: no mouse drag (a moved press must still click through), touch for the menu.
+		// Tags keep the long press of tag-colors.
+		canStart: evt => (editable || evt.pointerType === 'touch')
+			&& !(evt.target as HTMLElement).closest('.clickable-icon, .notional-icon, a.tag'),
+		onLongPress: options.onLongPress,
 		onStart: evt => {
+			if (!editable) return;
 			pointer = { x: evt.clientX, y: evt.clientY, alt: evt.altKey };
 			ghost = createGhost(card, evt.clientX, evt.clientY);
 			card.addClass(CLASSES.isDragging);
@@ -90,10 +100,12 @@ export function attachCardDrag(options: CardDragOptions): void {
 			update();
 		},
 		onMove: evt => {
+			if (!editable) return;
 			pointer = { x: evt.clientX, y: evt.clientY, alt: evt.altKey };
 			update();
 		},
 		onEnd: evt => {
+			if (!editable) return;
 			const dropKey = evt ? target?.dataset.key : undefined;
 			stopScroll?.();
 			ghost?.remove();

@@ -9,6 +9,14 @@ export function createHeader(getName: () => string, onRename: (name: string) => 
 	const titleEl = headerEl.createSpan({ cls: CLASSES.title, text: getName() });
 	titleEl.contentEditable = 'true';
 	titleEl.spellcheck = false;
+	// Phone keyboards: no automatic capitalization, autocorrection or
+	// suggestions, and a Done key that blurs (the blur is the rename commit)
+	titleEl.setAttribute('autocapitalize', 'off');
+	titleEl.setAttribute('autocorrect', 'off');
+	titleEl.setAttribute('autocomplete', 'off');
+	titleEl.setAttribute('enterkeyhint', 'done');
+	titleEl.setAttribute('role', 'textbox');
+	titleEl.setAttribute('aria-label', 'Database name');
 
 	titleEl.addEventListener('blur', () => {
 		const name = titleEl.textContent?.trim() ?? '';

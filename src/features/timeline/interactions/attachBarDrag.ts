@@ -1,12 +1,12 @@
 import { CLASSES } from '../constants';
-import { DRAG_THRESHOLD } from '../../../shared/constants';
+import { DRAG_THRESHOLD, LONG_PRESS_MS } from '../../../shared/constants';
 import { autoScroll } from '../../../shared/entries/autoScroll';
 import { clearBodyDragState } from './clearBodyDragState';
+import { resolveBarMode } from './resolveBarMode';
+import { guardTouchSynthesis } from './guardTouchSynthesis';
 import type { RowReorder } from './createRowReorder';
 
 type Mode = 'move' | 'start' | 'end' | 'reorder';
-
-const LONG_PRESS_MS = 350;
 
 export interface BarDragOptions {
 	bar: HTMLElement;
@@ -29,6 +29,8 @@ export interface BarDragOptions {
 	// Called once the pointer is released; deltas are 0 when nothing changed
 	onDragEnd: (deltaStart: number, deltaEnd: number) => void;
 	onClick: (evt: PointerEvent) => void;
+	// Entry menu: a right-click, or a touch long press released without moving
+	onMenu: (evt: MouseEvent) => void;
 	// Vertical drag: preview of a reorder among the note's run, null when not possible
 	reorder: () => RowReorder | null;
 	// Vertical drag released; the preview is left to the callback
@@ -38,8 +40,10 @@ export interface BarDragOptions {
 /**
  * Pointer interactions on a bar: drag the body to move, drag a handle to
  * resize, or click to open. Snaps to steps, previews live with a date tooltip,
- * auto-scrolls near edges. A mostly vertical drag reorders the note instead. Touch requires a long press so the timeline can
- * still be scrolled by panning.
+ * auto-scrolls near edges. A mostly vertical drag reorders the note instead.
+ * Touch requires a long press so the timeline can still be scrolled by panning;
+ * the drag only shows once the finger has moved, and a long press released in
+ * place opens the entry menu.
  */
 export function attachBarDrag(o: BarDragOptions): void {
 	const { bar, scroller, span } = o;
@@ -58,6 +62,11 @@ export function attachBarDrag(o: BarDragOptions): void {
 	let reorderAsked = false;
 	let pressed = false;
 	let dragging = false;
+	let longPressed = false;
+	let pressCanDrag = false;
+	let moved = false;
+	// The entry menu is open for this press; its synthesized events are being swallowed
+	let menuOpened = false;
 	let deltaStart = 0;
 	let deltaEnd = 0;
 	let longPressTimer = 0;
@@ -92,6 +101,21 @@ export function attachBarDrag(o: BarDragOptions): void {
 		compute();
 	};
 
+	// Drops the flat-drag preview when the press turns out to be a vertical reorder
+	const endFlatDrag = () => {
+		stopAutoScroll?.();
+		stopAutoScroll = null;
+		tooltip?.remove();
+		tooltip = null;
+		bar.style.left = `${baseLeft}px`;
+		bar.style.width = `${baseWidth}px`;
+		group.forEach(g => { g.el.style.left = `${g.left}px`; });
+		bar.removeClass(CLASSES.isDragging);
+		group.forEach(g => g.el.removeClass(CLASSES.isDragging));
+		group = [];
+		clearBodyDragState();
+	};
+
 	const beginReorder = (r: RowReorder) => {
 		dragging = true;
 		mode = 'reorder';
@@ -118,10 +142,32 @@ export function attachBarDrag(o: BarDragOptions): void {
 		clearBodyDragState();
 		if (bar.hasPointerCapture(pointerId)) bar.releasePointerCapture(pointerId);
 		pressed = false;
+		longPressed = false;
+		moved = false;
 	};
 
+	// Opens the menu once per press; the rest of the touch's synthesized events are swallowed
+	const openMenu = (evt: MouseEvent) => {
+		if (menuOpened) return;
+		menuOpened = true;
+		guardTouchSynthesis(bar);
+		o.onMenu(evt);
+	};
+
+	bar.addEventListener('contextmenu', (evt: MouseEvent) => {
+		if (!pressed && !menuOpened) { o.onMenu(evt); return; }
+		// Android delivers a contextmenu during a long press: open the menu here and
+		// keep the compatibility mouse events and click from closing it
+		evt.preventDefault();
+		evt.stopPropagation();
+		openMenu(evt);
+	});
+
 	bar.addEventListener('pointerdown', (evt: PointerEvent) => {
-		if (evt.button !== 0 || pressed) return;
+		if (pressed) return;
+		// A new press ends the previous touch's synthesized sequence
+		menuOpened = false;
+		if (evt.button !== 0) return;
 		const target = evt.target as HTMLElement;
 		// Links inside the label and the note icon (icon picker) keep their own behavior
 		if (target.closest('a') && !target.closest(`.${CLASSES.barTitle}`)) return;
@@ -129,9 +175,14 @@ export function attachBarDrag(o: BarDragOptions): void {
 		// Select/status chips open their picker instead
 		if (target.closest(`.${CLASSES.editableProp}`)) return;
 
-		mode = target.hasClass(CLASSES.handleStart) ? 'start' : target.hasClass(CLASSES.handleEnd) ? 'end' : 'move';
+		const targetMode: 'move' | 'start' | 'end' = target.hasClass(CLASSES.handleStart)
+			? 'start'
+			: target.hasClass(CLASSES.handleEnd) ? 'end' : 'move';
+		mode = resolveBarMode(targetMode, evt.pointerType, baseWidth);
 		pressed = true;
 		dragging = false;
+		longPressed = false;
+		moved = false;
 		pointerId = evt.pointerId;
 		startX = clientX = evt.clientX;
 		startY = clientY = evt.clientY;
@@ -139,10 +190,15 @@ export function attachBarDrag(o: BarDragOptions): void {
 		reorderAsked = false;
 		startScroll = scroller.scrollLeft;
 		deltaStart = deltaEnd = 0;
+		pressCanDrag = mode === 'move' ? o.movable : o.resizable;
 
-		const canDrag = mode === 'move' ? o.movable : o.resizable;
 		if (evt.pointerType === 'touch') {
-			if (canDrag) longPressTimer = window.setTimeout(() => { capture(); beginDrag(); }, LONG_PRESS_MS);
+			// Armed on every bar: the menu opens even when the bar can't move. No visual
+			// until the finger moves, so a press still reads as a tap.
+			longPressTimer = window.setTimeout(() => {
+				longPressed = true;
+				capture();
+			}, LONG_PRESS_MS);
 		} else {
 			evt.preventDefault();
 			capture();
@@ -152,8 +208,9 @@ export function attachBarDrag(o: BarDragOptions): void {
 	// Ends the press: a drag is applied, a plain press opens the note when it's a real click
 	const finish = (evt: PointerEvent, isClick: boolean) => {
 		const wasDragging = dragging;
+		const wasLongPressed = longPressed;
 		reset();
-		if (!wasDragging) { if (isClick) o.onClick(evt); return; }
+		if (!wasDragging) { if (isClick && !wasLongPressed) o.onClick(evt); return; }
 		dragging = false;
 		if (reorder) { o.onReorderEnd(reorder); return; }
 		o.onDragEnd(deltaStart, deltaEnd);
@@ -165,16 +222,27 @@ export function attachBarDrag(o: BarDragOptions): void {
 		if (evt.pointerType === 'mouse' && evt.buttons === 0) { finish(evt, false); return; }
 		clientX = evt.clientX;
 		clientY = evt.clientY;
-		if (dragging) {
-			if (reorder) reorder.move(clientY - startY);
-			else compute();
-			return;
-		}
 		const dx = Math.abs(clientX - startX);
 		const dy = Math.abs(clientY - startY);
+		if (dragging) {
+			if (Math.max(dx, dy) > DRAG_THRESHOLD) moved = true;
+			if (reorder) { reorder.move(clientY - startY); return; }
+			// Long press then a mostly vertical drag: same reorder as the mouse path
+			if (mode === 'move' && dy > dx && !reorderAsked && Math.max(dx, dy) > DRAG_THRESHOLD) {
+				reorderAsked = true;
+				const r = o.reorder();
+				if (r) { endFlatDrag(); beginReorder(r); return; }
+			}
+			compute();
+			return;
+		}
 		if (Math.max(dx, dy) <= DRAG_THRESHOLD) return;
-		// Touch moved before the long press: let the browser scroll
-		if (evt.pointerType === 'touch') { reset(); return; }
+		if (evt.pointerType === 'touch') {
+			// Moved before the long press: the browser scrolls
+			if (!longPressed) { reset(); return; }
+			moved = true;
+			if (!pressCanDrag) { reset(); return; }
+		}
 		if (mode === 'move' && dy > dx && !reorderAsked) {
 			reorderAsked = true;
 			const r = o.reorder();
@@ -189,6 +257,14 @@ export function attachBarDrag(o: BarDragOptions): void {
 
 	bar.addEventListener('pointerup', (evt: PointerEvent) => {
 		if (!pressed || evt.pointerId !== pointerId) return;
+		// A long press released without a drag opens the menu instead of the note
+		if ((longPressed || menuOpened) && !moved) {
+			reset();
+			evt.preventDefault();
+			evt.stopPropagation();
+			openMenu(evt);
+			return;
+		}
 		finish(evt, true);
 	});
 

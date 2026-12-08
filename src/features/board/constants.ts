@@ -35,6 +35,8 @@ export type ImageFit = 'cover' | 'contain';
 export const DEFAULT_COLUMN_WIDTH = 260;
 export const MIN_COLUMN_WIDTH = 200;
 export const MAX_COLUMN_WIDTH = 480;
+// Space a phone keeps beside a column: the saved width is capped to the screen
+export const PHONE_COLUMN_MARGIN = 40;
 export const DEFAULT_IMAGE_ASPECT_RATIO = 0.5;
 
 // Column width, set on the root: columns and cards follow it
@@ -70,7 +72,11 @@ export const CLASSES = {
 	hiddenTitle: 'notional-board-hidden-title',
 	hiddenItem: 'notional-board-hidden-item',
 	empty: 'notional-board-empty',
+	// Floating above the board: deletes the selection on a touch screen
+	selectionBar: 'notional-board-selection-bar',
+	selectionDelete: 'notional-board-selection-delete',
 	// State modifiers
+	hasSelection: 'has-selection',
 	isNone: 'is-none',
 	isDragging: 'is-dragging',
 	isCopy: 'is-copy',
@@ -81,5 +87,3 @@ export const CLASSES = {
 	bodyDragging: 'notional-board-dragging',
 } as const;
 
-// Touch: press duration before a card or column can be dragged (shorter presses scroll)
-export const LONG_PRESS_MS = 350;

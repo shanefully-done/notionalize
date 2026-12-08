@@ -19,7 +19,11 @@ $card-radius: 10px;
 	--notional-color-rgb: var(--mono-rgb-100);
 
 	overflow-x: auto;
+	// A swipe at the edge stays in the board: no drawer back gesture
+	overscroll-behavior-x: contain;
 	user-select: none;
+	-webkit-user-select: none;
+	-webkit-touch-callout: none;
 
 	.theme-dark & {
 		--notional-board-column-alpha: 0.07;
@@ -60,6 +64,40 @@ $card-radius: 10px;
 .notional-board-empty {
 	padding: var(--size-4-4) 0;
 	color: var(--text-muted);
+}
+
+// Touch screens have no Delete key: a floating button deletes the selection
+// (desktop keeps Backspace, so the bar stays hidden where there is a hover)
+.notional-board-host {
+	position: relative;
+}
+
+.notional-board-selection-bar {
+	position: absolute;
+	top: 6px;
+	inset-inline-end: 12px;
+	z-index: 1;
+	display: none;
+	padding: 2px;
+	border-radius: var(--radius-m);
+	background-color: var(--background-primary);
+	box-shadow: var(--shadow-s);
+	pointer-events: none;
+
+	&.has-selection {
+		@media (hover: none) {
+			display: flex;
+		}
+	}
+
+	.notional-board-selection-delete {
+		pointer-events: auto;
+		color: var(--text-muted);
+
+		&:hover {
+			color: var(--text-normal);
+		}
+	}
 }
 
 // ─── Column ───────────────────────────────────────────────────────────────────
@@ -105,6 +143,9 @@ $card-radius: 10px;
 	min-height: 40px;
 	padding-inline: 2px;
 	cursor: grab;
+	// iOS: a long press must not select the text or open its callout
+	-webkit-user-select: none;
+	-webkit-touch-callout: none;
 
 	.notional-board-column-chip {
 		cursor: pointer;
@@ -180,6 +221,9 @@ $card-radius: 10px;
 	box-shadow: 0 0 0 1px rgba(var(--mono-rgb-100), 0.06), 0 2px 4px rgba(var(--mono-rgb-100), 0.04);
 	cursor: pointer;
 	transition: background-color 0.1s;
+	// iOS: a long press must not select the text or open its callout
+	-webkit-user-select: none;
+	-webkit-touch-callout: none;
 
 	&:hover {
 		background-color: color-mix(in srgb, var(--background-primary), var(--text-normal) 3%);

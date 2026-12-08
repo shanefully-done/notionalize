@@ -6,10 +6,12 @@ export interface ToolbarHandlers {
 	zoom: Zoom;
 	sidebarCollapsed: boolean;
 	showSidebar: boolean;
+	selectedCount: number;
 	onZoom: (zoom: Zoom) => void;
 	onToday: () => void;
 	onStep: (direction: -1 | 1) => void;
 	onToggleSidebar: () => void;
+	onDelete: () => void;
 }
 
 function iconButton(parent: HTMLElement, icon: string, label: string, onClick: () => void): HTMLElement {
@@ -28,6 +30,10 @@ export function renderToolbar(parent: HTMLElement, h: ToolbarHandlers): HTMLElem
 	}
 	// Filled by applySelection ("2 selected · ⌫ to delete")
 	bar.createDiv({ cls: CLASSES.selectionHint });
+	// Touch only (see the stylesheet): the keyboard Delete of a selection
+	const remove = iconButton(bar, 'trash-2', 'Delete selected notes', h.onDelete);
+	remove.addClass(CLASSES.toolbarDelete);
+	remove.toggleClass(CLASSES.isVisible, h.selectedCount > 0);
 	bar.createDiv({ cls: CLASSES.toolbarSpacer });
 
 	const current = ZOOMS.find(z => z.id === h.zoom) ?? ZOOMS[0];

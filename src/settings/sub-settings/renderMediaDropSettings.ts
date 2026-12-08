@@ -1,4 +1,5 @@
 import { Platform, Setting } from 'obsidian';
+import { canConvertHeic } from '../../features/media-drop/canConvertHeic';
 import { DEFAULT_WEBP_QUALITY } from '../../features/media-drop/constants';
 import type { SettingsTabContext } from '../types';
 
@@ -33,8 +34,8 @@ export function renderMediaDropSettings(containerEl: HTMLElement, ctx: SettingsT
 				await ctx.save();
 			}));
 
-	// Decoded by the system's sips command, only there
-	if (!Platform.isMacOS) return;
+	// Decoded by the system's sips command, in the macOS desktop app only
+	if (!canConvertHeic(Platform.isDesktopApp, Platform.isMacOS)) return;
 	new Setting(containerEl)
 		.setName('Convert HEIC images')
 		.setDesc('Converts HEIC and HEIF photos to WebP too, decoded by macOS.')

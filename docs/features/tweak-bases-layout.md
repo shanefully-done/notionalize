@@ -12,7 +12,7 @@ Turn it on in *Settings → Notionalize → Visual tweaks* (off by default). It 
 
 ## Limits
 
-- In a list, the properties that don't fit on their line are hidden.
+- In a list, the properties that don't fit on their line are hidden. On a phone they wrap onto the following lines instead.
 - Styles Obsidian's own interface (its `.bases-*`, `.metadata-*`, tab and heading classes), which can change with an Obsidian release, as can a community theme.
 
 ## What it writes

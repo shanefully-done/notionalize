@@ -1,12 +1,15 @@
 import {
 	Editor,
 	Notice,
+	Platform,
 	TFile,
 	View,
 	WorkspaceLeaf,
 } from 'obsidian';
 import { Feature } from '../../core/Feature';
 import { MEDIA_EXTENSIONS } from './constants';
+import { canConvertHeic } from './canConvertHeic';
+import { canEncodeWebp } from './canEncodeWebp';
 import { convertImageToWebp } from './convertImageToWebp';
 import { isConvertible } from './isConvertible';
 import { isHeic } from './isHeic';
@@ -133,8 +136,13 @@ export class MediaDropFeature extends Feature {
 		isDaily: boolean
 	): Promise<void> {
 		const { convertImagesToWebp, webpQuality, convertHeic } = this.ctx.settings.get();
+		const heic = isHeic(droppedFile.name);
+		// sips decodes HEIC on the macOS desktop app only; elsewhere it is written as it is
+		const heicAllowed = !heic
+			|| (convertHeic && canConvertHeic(Platform.isDesktopApp, Platform.isMacOS));
+		// Safari can't encode WebP: the original file is written without a notice
 		const shouldConvert = convertImagesToWebp && isConvertible(droppedFile.name)
-			&& (convertHeic || !isHeic(droppedFile.name));
+			&& heicAllowed && canEncodeWebp();
 
 		let bytes: ArrayBuffer;
 		let filename = safeFilename(droppedFile.name);

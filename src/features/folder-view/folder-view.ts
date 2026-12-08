@@ -1,8 +1,11 @@
+import { Platform } from 'obsidian';
 import { Feature } from '../../core/Feature';
 import { findFolderNote } from '../../utils/findFolderNote';
 import { CLASSES } from './constants';
+import { decideFolderClick } from './decideFolderClick';
 
-// Clicking a folder in the file explorer opens its folder note
+// Clicking a folder in the file explorer opens its folder note; a folder
+// without a note keeps Obsidian's native expand/collapse
 export class FolderViewFeature extends Feature {
 	onload() {
 		this.registerDomEvent(activeDocument, 'click', (evt: MouseEvent) => {
@@ -13,23 +16,31 @@ export class FolderViewFeature extends Feature {
 	private handleFolderClick(evt: MouseEvent) {
 		const target = evt.target as HTMLElement;
 
-		// Let chevron clicks pass through to Obsidian's collapse handler
-		if (target.closest(`.${CLASSES.collapseIcon}`)) return;
-
 		const folderEl = target.closest(`.${CLASSES.navFolderTitle}`) as HTMLElement;
 		if (!folderEl) return;
 
 		const folderPath = folderEl.getAttribute('data-path');
 		if (!folderPath) return;
 
-		// Always stop propagation to prevent the wrapper from toggling collapse
+		const fileToOpen = findFolderNote(this.app, folderPath);
+		const action = decideFolderClick(
+			target.closest(`.${CLASSES.collapseIcon}`) !== null,
+			fileToOpen !== null,
+			Platform.isMobileApp
+		);
+		if (!action.stopPropagation) return;
+
+		// Only an opening folder note swallows the click: otherwise Obsidian
+		// must still toggle the folder on the bubbling click it delegates
 		evt.stopPropagation();
 
-		const fileToOpen = findFolderNote(this.app, folderPath);
-
-		if (fileToOpen) {
-			void this.app.workspace.getLeaf(false).openFile(fileToOpen);
-		}
+		if (fileToOpen) void this.app.workspace.getLeaf(false).openFile(fileToOpen);
+		if (action.collapseDrawers) this.collapseDrawers();
 	}
 
+	// Closes the explorer drawers so the opened note is visible
+	private collapseDrawers() {
+		this.app.workspace.leftSplit.collapse();
+		this.app.workspace.rightSplit.collapse();
+	}
 }

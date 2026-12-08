@@ -7,8 +7,9 @@ import type { InteractionDeps } from '../types';
 
 /**
  * Desktop: a click on a select cell or note property opens the dropdown (after
- * a delay that lets a double-click start the inline edit instead); a click
- * elsewhere dismisses the picker.
+ * a delay that lets a double-click start the inline edit instead). Clicking the
+ * cell again, or pressing anywhere else, closes it: the picker service owns the
+ * dismissal on a press outside the panel.
  */
 export function handleMouseDown(e: MouseEvent, deps: InteractionDeps): void {
 	const { app, picker, ui, state, enterInlineEdit } = deps;
@@ -19,10 +20,10 @@ export function handleMouseDown(e: MouseEvent, deps: InteractionDeps): void {
 
 	const target = e.target as HTMLElement;
 
-	if (target.closest(`.${CLASSES.longtextColorButton}`)) {
-		picker.dismissDropdown();
-		return;
-	}
+	// A click supersedes a picker about to open; the picker service closes an open one
+	if (ui.dropdownTimer !== null) { window.clearTimeout(ui.dropdownTimer); ui.dropdownTimer = null; }
+
+	if (target.closest(`.${CLASSES.longtextColorButton}`)) return;
 
 	const td = target.closest<HTMLElement>(`.${CLASSES.selectCell}`);
 	if (td) {
@@ -39,7 +40,6 @@ export function handleMouseDown(e: MouseEvent, deps: InteractionDeps): void {
 			td.closest(`[${ATTRS.sourcePath}]`)?.getAttribute(ATTRS.sourcePath) ?? '';
 
 		const wasSameTd = td === ui.activeTd;
-		picker.dismiss();
 
 		if (isDoubleClick) {
 			e.preventDefault();
@@ -67,15 +67,11 @@ export function handleMouseDown(e: MouseEvent, deps: InteractionDeps): void {
 
 	const noteProp = target.closest<HTMLElement>(`.${CLASSES.selectNoteProp}`);
 	if (noteProp) {
-		if (!isValidSelectNoteProp(app, noteProp)) {
-			picker.dismiss();
-			return;
-		}
-		if (target.closest(`.${CLASSES.internalLink}, a[href]`)) {
-			picker.dismiss();
-			return;
-		}
+		if (!isValidSelectNoteProp(app, noteProp)) return;
+		if (target.closest(`.${CLASSES.internalLink}, a[href]`)) return;
+
 		const wasSameTd = noteProp === ui.activeTd;
+		// Closes the previous picker before opening the next one in the same event
 		picker.dismiss();
 		if (!target.closest(`.${CLASSES.metadataPropertyValue}`)) return;
 
@@ -106,6 +102,4 @@ export function handleMouseDown(e: MouseEvent, deps: InteractionDeps): void {
 		picker.show(noteProp, propKey, activeFile.path, 'note');
 		return;
 	}
-
-	picker.dismiss();
 }

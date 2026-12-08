@@ -61,6 +61,7 @@ export class IconPicker {
 		container.className = `${CLASSES.picker} ${mobile ? CLASSES.isMobile : CLASSES.isPopover}`;
 		this.container = container;
 
+		if (mobile) container.appendChild(this.buildDragHandle());
 		container.appendChild(this.buildHeader());
 		this.searchWrap = this.buildSearch();
 		container.appendChild(this.searchWrap);
@@ -168,6 +169,60 @@ export class IconPicker {
 		}
 
 		return header;
+	}
+
+	// ─── Drag handle (mobile sheet) ──────────────────────────────────────────
+
+	/** Mobile sheet handle: dragging it down by a third of the sheet closes the picker. */
+	private buildDragHandle(): HTMLElement {
+		const handle = createDiv();
+		handle.className = CLASSES.pickerDragHandle;
+
+		let startY = 0;
+		let dragging = false;
+
+		const detach = () => {
+			dragging = false;
+			activeDocument.removeEventListener('touchmove', onMove);
+			activeDocument.removeEventListener('touchend', onEnd);
+			activeDocument.removeEventListener('touchcancel', onEnd);
+		};
+
+		const onMove = (evt: TouchEvent) => {
+			const touch = evt.touches[0];
+			if (!dragging || !touch || !this.container) return;
+			const dy = Math.max(0, touch.clientY - startY);
+			this.container.style.transform = `translateY(${dy}px)`;
+			if (this.backdrop) {
+				const height = this.container.getBoundingClientRect().height;
+				this.backdrop.style.opacity = String(Math.max(0, 1 - dy / height));
+			}
+		};
+
+		const onEnd = (evt: TouchEvent) => {
+			if (!dragging) return;
+			detach();
+			const container = this.container;
+			if (!container) return;
+			const endY = evt.changedTouches[0]?.clientY;
+			const dy = endY === undefined ? 0 : Math.max(0, endY - startY);
+			container.style.removeProperty('transform');
+			this.backdrop?.style.removeProperty('opacity');
+			if (dy > container.getBoundingClientRect().height * 0.35) this.close();
+		};
+
+		handle.addEventListener('touchstart', (evt: TouchEvent) => {
+			const touch = evt.touches[0];
+			if (!touch) return;
+			startY = touch.clientY;
+			dragging = true;
+			activeDocument.addEventListener('touchmove', onMove, { passive: true });
+			activeDocument.addEventListener('touchend', onEnd);
+			activeDocument.addEventListener('touchcancel', onEnd);
+		}, { passive: true });
+		this.cleanup.push(detach);
+
+		return handle;
 	}
 
 	// ─── Search ───────────────────────────────────────────────────────────────

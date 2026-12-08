@@ -1,6 +1,9 @@
 // Pointer move (px) before a press becomes a drag or a rectangle selection
 export const DRAG_THRESHOLD = 4;
 
+// A finger held this long without moving past DRAG_THRESHOLD opens what a right click opens
+export const LONG_PRESS_MS = 500;
+
 // Class names one feature sets and another one reads
 export const SHARED_CLASSES = {
 	// title-mention's "Open" button in a base cell, not a rename target for inline-note-rename

@@ -6,6 +6,9 @@ import { Menu } from 'obsidian';
 import { Feature } from '../../core/Feature';
 import { ATTRS } from '../../services/colors/constants';
 import { openColorPalette } from '../../services/colors/palette/openColorPalette';
+import { DRAG_THRESHOLD, LONG_PRESS_MS } from '../../shared/constants';
+import { adoptTagStylesheet } from './adoptTagStylesheet';
+import type { TagStylesheet } from './adoptTagStylesheet';
 import { buildTagStylesheet } from './buildTagStylesheet';
 import { CLASSES, DECORATED_SELECTOR } from './constants';
 import { decorateTags } from './decorateTags';
@@ -15,15 +18,22 @@ import { TagSuggestModal } from './TagSuggestModal';
 
 // What the feature adds to one window (main or popout)
 interface WindowState {
-	// Constructed stylesheet (no <style> element) holding the editor hashtag rules,
-	// built by that window: a stylesheet can't be adopted by another document
-	sheet: CSSStyleSheet;
+	// Editor hashtag rules in that window: a constructed stylesheet where the
+	// document supports it, else a <style> element in its head
+	sheet: TagStylesheet;
 	observer: MutationObserver;
 }
 
 export class TagColorsFeature extends Feature {
 	private readonly colors = this.ctx.services.colors;
 	private windows = new Map<Document, WindowState>();
+	private longPressTimer: number | null = null;
+	private longPressStart: { x: number; y: number } | null = null;
+	// When a long press opened the menu, the contextmenu some devices still send is skipped
+	private suppressContextMenuAt = 0;
+	// After the touch that opened the menu, its synthesized mouse events are swallowed
+	// until a new pointerdown (which starts a deliberate interaction)
+	private swallowMouseUntil = 0;
 
 	onload() {
 		this.attach(activeDocument);
@@ -41,6 +51,7 @@ export class TagColorsFeature extends Feature {
 	}
 
 	onunload() {
+		this.cancelLongPress();
 		[...this.windows.keys()].forEach(doc => this.detach(doc));
 		activeDocument.querySelectorAll(`.${CLASSES.paletteAnchor}`).forEach(el => el.remove());
 	}
@@ -48,22 +59,28 @@ export class TagColorsFeature extends Feature {
 	// Colors the tags of a window and keeps them colored
 	private attach(doc: Document): void {
 		if (this.windows.has(doc)) return;
-		const sheet = new (doc.win as Window & { CSSStyleSheet: typeof CSSStyleSheet }).CSSStyleSheet();
-		sheet.replaceSync(buildTagStylesheet(this.colors.map));
-		doc.adoptedStyleSheets = [...doc.adoptedStyleSheets, sheet];
+		const sheet = adoptTagStylesheet(doc, buildTagStylesheet(this.colors.map));
 		const observer = new MutationObserver(mutations => this.onMutations(mutations));
 		observer.observe(doc.body, { childList: true, subtree: true });
 		this.windows.set(doc, { sheet, observer });
 		decorateTags(doc.body, this.colors.map);
 		this.registerDomEvent(doc, 'contextmenu', evt => this.onContextMenu(evt), true);
+		this.registerDomEvent(doc, 'pointerdown', evt => this.onPointerDown(evt), true);
+		this.registerDomEvent(doc, 'pointermove', evt => this.onPointerMove(evt), true);
+		this.registerDomEvent(doc, 'pointerup', evt => this.onPointerEnd(evt), true);
+		this.registerDomEvent(doc, 'pointercancel', evt => this.onPointerEnd(evt), true);
+		this.registerDomEvent(doc, 'mousedown', evt => this.swallowCompatMouse(evt), true);
+		this.registerDomEvent(doc, 'mouseup', evt => this.swallowCompatMouse(evt), true);
+		this.registerDomEvent(doc, 'click', evt => this.swallowCompatMouse(evt), true);
 	}
 
 	// Tags of a window back to their native look
 	private detach(doc: Document): void {
 		const state = this.windows.get(doc);
 		if (!state) return;
+		this.cancelLongPress();
 		state.observer.disconnect();
-		doc.adoptedStyleSheets = doc.adoptedStyleSheets.filter(sheet => sheet !== state.sheet);
+		state.sheet.remove();
 		doc.querySelectorAll(DECORATED_SELECTOR).forEach(el => el.removeAttribute(ATTRS.notionColor));
 		this.windows.delete(doc);
 	}
@@ -72,7 +89,7 @@ export class TagColorsFeature extends Feature {
 	private refresh(): void {
 		const css = buildTagStylesheet(this.colors.map);
 		for (const [doc, { sheet }] of this.windows) {
-			sheet.replaceSync(css);
+			sheet.update(css);
 			decorateTags(doc.body, this.colors.map);
 		}
 	}
@@ -94,19 +111,92 @@ export class TagColorsFeature extends Feature {
 		});
 	}
 
-	/** Right-click (long press on mobile) on a tag: "Change color" opens the palette on it. */
+	/** Right-click (long press on a touch screen) on a tag: "Change color" opens the palette on it. */
 	private onContextMenu(evt: MouseEvent): void {
+		// A long press already opened the menu on this press: skip the contextmenu
+		// some devices still send, so the menu does not open twice
+		if (Date.now() - this.suppressContextMenuAt < 1000) {
+			this.suppressContextMenuAt = 0;
+			evt.preventDefault();
+			evt.stopPropagation();
+			return;
+		}
 		const tagEl = findTagElement(evt.target);
 		const tag = tagEl ? readTagName(tagEl) : null;
 		if (!tagEl || !tag) return;
+		// A touch contextmenu that arrives before the delay is this press: no second menu later
+		const fromTouch = this.longPressTimer !== null;
+		this.cancelLongPress();
 		evt.preventDefault();
 		evt.stopPropagation();
+		if (fromTouch) this.swallowTouchMouse();
+		this.buildTagMenu(tagEl, tag).showAtMouseEvent(evt);
+	}
+
+	// A finger held on a tag arms the long press; a tap or a scroll leaves it alone
+	private onPointerDown(evt: PointerEvent): void {
+		// A new press is a deliberate interaction: stop swallowing the previous touch's events
+		this.swallowMouseUntil = 0;
+		if (evt.pointerType !== 'touch') return;
+		this.cancelLongPress();
+		const tagEl = findTagElement(evt.target);
+		const tag = tagEl ? readTagName(tagEl) : null;
+		if (!tagEl || !tag) return;
+		const x = evt.clientX;
+		const y = evt.clientY;
+		this.longPressStart = { x, y };
+		this.longPressTimer = window.setTimeout(() => {
+			this.longPressTimer = null;
+			this.longPressStart = null;
+			this.suppressContextMenuAt = Date.now();
+			this.swallowTouchMouse();
+			this.showTagMenu(tagEl, tag, x, y);
+		}, LONG_PRESS_MS);
+	}
+
+	// A finger that moves over the threshold before the delay is scrolling
+	private onPointerMove(evt: PointerEvent): void {
+		if (evt.pointerType !== 'touch' || this.longPressTimer === null || !this.longPressStart) return;
+		const moved = Math.hypot(evt.clientX - this.longPressStart.x, evt.clientY - this.longPressStart.y);
+		if (moved > DRAG_THRESHOLD) this.cancelLongPress();
+	}
+
+	// The compatibility mouse events of the touch that opened the menu (mousedown,
+	// mouseup, click) must not reach the menu and close it on the spot
+	private swallowCompatMouse(evt: MouseEvent): void {
+		if (Date.now() >= this.swallowMouseUntil) return;
+		evt.preventDefault();
+		evt.stopImmediatePropagation();
+	}
+
+	// The touch that opened the menu must not close it with the mouse events it synthesizes
+	private swallowTouchMouse(): void {
+		this.swallowMouseUntil = Date.now() + 2000;
+	}
+
+	// Lifting the finger or losing the pointer cancels the pending long press
+	private onPointerEnd(evt: PointerEvent): void {
+		if (evt.pointerType === 'touch') this.cancelLongPress();
+	}
+
+	private cancelLongPress(): void {
+		if (this.longPressTimer !== null) window.clearTimeout(this.longPressTimer);
+		this.longPressTimer = null;
+		this.longPressStart = null;
+	}
+
+	// The menu of a tag, anchored at a point of the window (a long press)
+	private showTagMenu(tagEl: HTMLElement, tag: string, x: number, y: number): void {
+		this.buildTagMenu(tagEl, tag).showAtPosition({ x, y });
+	}
+
+	private buildTagMenu(tagEl: HTMLElement, tag: string): Menu {
 		const menu = new Menu();
 		menu.addItem(item => item
 			.setTitle('Change color')
 			.setIcon('palette')
 			.onClick(() => this.pick(tagEl, tag)));
-		menu.showAtMouseEvent(evt);
+		return menu;
 	}
 
 	private pick(anchor: HTMLElement, tag: string, onClose?: () => void): void {

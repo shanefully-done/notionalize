@@ -1,4 +1,4 @@
-import { BasesView, Keymap, Notice, parsePropertyId } from 'obsidian';
+import { BasesView, Keymap, Notice, Platform, parsePropertyId, setIcon } from 'obsidian';
 import type { BasesEntry, HoverParent, HoverPopover, QueryController, TFile } from 'obsidian';
 import type { ColorStore } from '../../services/colors/ColorStore';
 import { openColorPalette } from '../../services/colors/palette/openColorPalette';
@@ -11,7 +11,7 @@ import type { IconStore } from '../../services/icons/IconStore';
 import { normalizeKey } from '../../services/select-picker/seeds/normalizeKey';
 import { renderSelectChip } from '../../shared/entries/render/renderSelectChip';
 import {
-	CLASSES, COLUMN_WIDTH_VAR, DEFAULT_COLUMN_WIDTH, DEFAULT_IMAGE_ASPECT_RATIO, IMAGE_RATIO_VAR, NONE_KEY, OPTION_KEYS, VIEW_ID,
+	CLASSES, COLUMN_WIDTH_VAR, DEFAULT_IMAGE_ASPECT_RATIO, IMAGE_RATIO_VAR, NONE_KEY, OPTION_KEYS, VIEW_ID,
 } from './constants';
 import { attachCardDrag } from './interactions/attachCardDrag';
 import { attachColumnDrag } from './interactions/attachColumnDrag';
@@ -20,6 +20,7 @@ import { buildColumns } from './layout/buildColumns';
 import { isListProperty } from './layout/isListProperty';
 import { orderColumns } from './layout/orderColumns';
 import { readCardOrder } from './layout/readCardOrder';
+import { resolveColumnWidth } from './layout/resolveColumnWidth';
 import type { Column } from './layout/types';
 import { migrateLegacyKeys } from './options/migrateLegacyKeys';
 import { resolveColumnProperty } from './options/resolveColumnProperty';
@@ -81,6 +82,8 @@ export class BoardView extends BasesView implements HoverParent {
 	// Selected note paths (kept across re-renders), and the selection before the current rectangle
 	private selection = new Set<string>();
 	private marqueeBase: string[] = [];
+	// Touch delete button, rebuilt by each render
+	private selectionBar: HTMLElement | null = null;
 
 	constructor(controller: QueryController, containerEl: HTMLElement, deps: BoardDeps) {
 		super(controller);
@@ -101,6 +104,8 @@ export class BoardView extends BasesView implements HoverParent {
 		this.containerEl.tabIndex = -1;
 		this.registerDomEvent(this.containerEl, 'pointerdown', () => this.containerEl.focus({ preventScroll: true }));
 		this.registerDomEvent(this.containerEl, 'keydown', evt => this.onKeyDown(evt));
+		// A phone rotates: the capped column width follows the new screen width
+		this.registerDomEvent(window, 'resize', () => this.applyColumnWidth());
 		this.registerEvent(this.app.vault.on('rename', (file, oldPath) => this.onRename(file.path, oldPath)));
 	}
 
@@ -127,8 +132,9 @@ export class BoardView extends BasesView implements HoverParent {
 		}
 		const scrollLeft = this.root?.scrollLeft ?? 0;
 		this.containerEl.empty();
+		this.selectionBar = null;
 		const root = this.root = this.containerEl.createDiv({ cls: CLASSES.root });
-		root.style.setProperty(COLUMN_WIDTH_VAR, `${this.columnWidth}px`);
+		this.applyColumnWidth();
 		root.style.setProperty(IMAGE_RATIO_VAR, String(this.imageAspectRatio));
 		const canvas = root.createDiv({ cls: CLASSES.canvas });
 
@@ -172,6 +178,7 @@ export class BoardView extends BasesView implements HoverParent {
 		// Forget selected notes that left the view (deleted, filtered out)
 		const paths = new Set(entries.map(entry => entry.file.path));
 		this.selection.forEach(path => { if (!paths.has(path)) this.selection.delete(path); });
+		this.renderSelectionBar();
 		this.applySelection();
 		attachMarquee({
 			scroller: root,
@@ -256,29 +263,35 @@ export class BoardView extends BasesView implements HoverParent {
 			}
 			this.openFile(entry.file, evt);
 		});
-		card.addEventListener('contextmenu', evt => {
-			evt.preventDefault();
-			evt.stopPropagation();
-			const files = this.selection.has(entry.file.path) ? this.selectedFiles() : [entry.file];
-			showEntryMenu(evt, {
-				app: this.app,
-				file: entry.file,
-				source: VIEW_ID,
-				onRename: () => renameEntryTitle(this.app, card.querySelector<HTMLElement>(`.${CLASSES.cardTitle}`), entry.file),
-				deleteCount: files.length,
-				onDelete: () => this.confirmDelete(files),
-			});
-		});
+		card.addEventListener('contextmenu', evt => this.showCardMenu(evt, entry, card));
 		const title = card.querySelector<HTMLElement>(`.${CLASSES.cardTitle}`);
 		title?.addEventListener('mouseover', evt => this.hoverFile(entry.file, evt, title));
-		if (!ctx.editable) return;
 		attachCardDrag({
 			card,
 			root,
 			fromKey: column.key,
 			canOrder: ctx.canOrder,
+			editable: ctx.editable,
 			onDragState: dragging => this.setDragging(dragging),
+			onLongPress: evt => this.showCardMenu(evt, entry, card),
 			onDrop: (toKey, index, copy) => this.dropCard(entry, column, toKey, index, copy, ctx),
+		});
+	}
+
+	// Menu of a card: right-click with a mouse, long press with a finger
+	private showCardMenu(evt: MouseEvent, entry: BasesEntry, card: HTMLElement): void {
+		evt.preventDefault();
+		evt.stopPropagation();
+		const selected = this.selection.has(entry.file.path);
+		const files = selected ? this.selectedFiles() : [entry.file];
+		showEntryMenu(evt, {
+			app: this.app,
+			file: entry.file,
+			source: VIEW_ID,
+			onRename: () => renameEntryTitle(this.app, card.querySelector<HTMLElement>(`.${CLASSES.cardTitle}`), entry.file),
+			deleteCount: files.length,
+			onDelete: () => this.confirmDelete(files),
+			selectable: { selected, onToggle: () => this.toggleSelected(entry.file.path) },
 		});
 	}
 
@@ -332,6 +345,7 @@ export class BoardView extends BasesView implements HoverParent {
 		this.root?.querySelectorAll<HTMLElement>(`.${CLASSES.card}[data-path]`).forEach(card => {
 			card.toggleClass(CLASSES.isSelected, this.selection.has(card.dataset.path ?? ''));
 		});
+		this.selectionBar?.toggleClass(CLASSES.hasSelection, this.selection.size > 0);
 	}
 
 	private selectedFiles(): TFile[] {
@@ -352,11 +366,24 @@ export class BoardView extends BasesView implements HoverParent {
 		}
 	}
 
+	// Touch screens have no Delete key: a floating button deletes the selection
+	private renderSelectionBar(): void {
+		const bar = this.containerEl.createDiv({ cls: CLASSES.selectionBar });
+		const del = bar.createDiv({ cls: `clickable-icon ${CLASSES.selectionDelete}`, attr: { 'aria-label': 'Delete selected notes' } });
+		setIcon(del, 'trash-2');
+		del.addEventListener('click', evt => {
+			evt.stopPropagation();
+			this.confirmDelete(this.selectedFiles());
+		});
+		this.selectionBar = bar;
+	}
+
 	private confirmDelete(files: TFile[]): void {
 		if (!files.length) return;
 		new ConfirmDeleteModal(this.app, files, () => {
 			files.forEach(file => this.selection.delete(file.path));
 			this.marqueeBase = [...this.selection];
+			this.applySelection();
 			void trashEntries(this.app, files);
 		}).open();
 	}
@@ -434,9 +461,13 @@ export class BoardView extends BasesView implements HoverParent {
 		return new Set(this.hiddenList.map(value => value.toLowerCase()));
 	}
 
+	// A phone caps the saved width to its screen; a resize or rotation recomputes it
+	private applyColumnWidth(): void {
+		this.root?.style.setProperty(COLUMN_WIDTH_VAR, `${this.columnWidth}px`);
+	}
+
 	private get columnWidth(): number {
-		const width = Number(this.config.get(OPTION_KEYS.columnWidth));
-		return Number.isFinite(width) && width > 0 ? width : DEFAULT_COLUMN_WIDTH;
+		return resolveColumnWidth(Number(this.config.get(OPTION_KEYS.columnWidth)), Platform.isPhone, window.innerWidth);
 	}
 
 	private get imageAspectRatio(): number {

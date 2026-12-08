@@ -9,7 +9,7 @@
 | `icons.ts` | Main feature class (extends `Feature`) — DOM rendering, event wiring, click handling |
 | `clearIcons.ts` / `restoreTabIcons.ts` | Turning off: remove the areas, icons and wrappers, give tabs Obsidian's icon back |
 | `src/services/icons/IconStore.ts` | Service, always loaded (also used by title mentions, board, timeline, search). Persistence: get/set/remove icon configs per file path; follows vault renames and deletions itself |
-| `icon-picker.ts` | Popover UI for choosing an icon and color |
+| `icon-picker.ts` | Popover UI for choosing an icon and color. On phones it is a bottom sheet (`.is-mobile`): `75vh` then `75dvh`, a 40px drag handle (`.notional-picker-drag-handle`, `touch-action: none`) that closes it when dragged down by a third of its height, safe-area padding at the bottom of the scroll area, 44px icon and emoji options, 40px tabs and Remove, 16px search field |
 | `render.ts` | `createIconEl()` — builds the icon DOM element; `renderGlyph()` reads the SVG through `getIconSvg` |
 | `packs/` | Icon packs added by other plugins (`app.plugins.plugins.notionalize.registerIconPack({ svgs, keywords })`, returns the removal function). A pack name already bundled replaces its glyph, a new name joins the picker; pack names are listed first, each glyph once (`getPickerIcons`). Notionalize fires `notionalize:loaded` on the workspace at each load, so a pack plugin registers again after Notionalize reloads. Unit tests: `test/unit/icons/iconPacks.test.ts` |
 | `codemirror-decoration.ts` | CodeMirror extension for inline icon decorations in edit mode |
@@ -52,7 +52,8 @@ Two capture-phase listeners on `document`:
 - `invalidateAllNavIcons()` removes all `.notional-icon-nav` elements — used before a full nav re-render.
 - `fileForEl(el)` resolves the active `TFile` for a given DOM element by iterating workspace leaves.
 - File explorer rows that carry an icon (`.tree-item-self` with a `.notional-icon-nav` child) are centered flex rows; the `notional-sole-link-line` CM line class (a line holding only a link) gets 3px of vertical padding.
-- Touch devices get an extra CSS class on the "Add icon" button (`--touch-device` modifier).
+- Touch screens (`navigator.maxTouchPoints > 0`, not `isTouchDevice()`: false in some emulated touch setups) get the `--touch-device` modifier on the "Add icon" button. It sits in normal flow above the title, always visible (`opacity: .5`) and tappable without hover, for the page header and the base header; `styles/icons.scss` grows the empty icon area to hold it. Desktop keeps the hover reveal.
+- On mobile, the base-only rule that collapses `.notional-icon-area.has-icon` is scoped to a `.view-content` whose direct child is the `.bases-header` and which has no inline title, so a note embedding a base keeps its page icon.
 
 ## Website icons
 

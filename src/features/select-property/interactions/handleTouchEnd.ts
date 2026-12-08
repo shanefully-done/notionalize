@@ -3,11 +3,13 @@ import { isMobile } from '../../../utils/isMobile';
 import { isInColorPalette } from '../../../services/colors/palette/isInColorPalette';
 import { isValidSelectNoteProp } from '../render/isValidSelectNoteProp';
 import { fmKey as toFmKey } from '../../../services/select-picker/seeds/fmKey';
+import { isDoubleTap } from './isDoubleTap';
 import type { InteractionDeps } from '../types';
 
 /**
- * Mobile: a tap on a select cell or note property opens the bottom sheet, a
- * double tap starts the inline edit, a tap elsewhere dismisses the picker.
+ * Mobile: a tap on a select cell or note property opens the bottom sheet once a
+ * second tap can no longer be a double tap, a double tap starts the inline edit.
+ * Dismissing on a tap elsewhere belongs to the picker service.
  */
 export function handleTouchEnd(e: TouchEvent, deps: InteractionDeps): void {
 	const { app, picker, ui, state, enterInlineEdit } = deps;
@@ -25,14 +27,15 @@ export function handleTouchEnd(e: TouchEvent, deps: InteractionDeps): void {
 
 	if (wasMoved) return;
 
+	// A tap outside a cell cancels a sheet waiting for its double-tap window
 	if (!td) {
 		if (ui.modalTimer !== null) { window.clearTimeout(ui.modalTimer); ui.modalTimer = null; }
-		picker.dismiss();
+		ui.activeTd = null;
 		return;
 	}
 
 	const now = Date.now();
-	const isDoubleTap = td === state.lastClickTd && (now - state.lastClickTime) < TIMINGS.doubleTapMs;
+	const doubleTap = isDoubleTap(state.lastClickTd, td, state.lastClickTime, now, TIMINGS.doubleTapMs);
 	state.lastClickTime = now;
 	state.lastClickTd = td;
 
@@ -44,10 +47,11 @@ export function handleTouchEnd(e: TouchEvent, deps: InteractionDeps): void {
 		const sourcePath = td.getAttribute(ATTRS.sourcePath) ?? '';
 
 		const wasSameTd = td === ui.activeTd;
-		picker.dismiss();
 
-		if (isDoubleTap) {
+		if (doubleTap) {
 			e.preventDefault();
+			if (ui.modalTimer !== null) { window.clearTimeout(ui.modalTimer); ui.modalTimer = null; }
+			ui.activeTd = null;
 			state.preventNextClick = true;
 			enterInlineEdit(td);
 			return;
@@ -59,52 +63,50 @@ export function handleTouchEnd(e: TouchEvent, deps: InteractionDeps): void {
 		td.querySelector<HTMLElement>(SELECTORS.contentEditable)?.blur();
 		ui.activeTd = td;
 
+		// The sheet waits out the double-tap window: opened sooner, the second
+		// tap of a double tap would land on its backdrop instead of editing
 		if (ui.modalTimer !== null) window.clearTimeout(ui.modalTimer);
 		ui.modalTimer = window.setTimeout(() => {
 			ui.modalTimer = null;
 			if (!td.classList.contains(CLASSES.isEditing)) {
 				picker.show(td, fmKeyStr, sourcePath, 'base');
 			}
-		}, TIMINGS.dropdownDelayMs);
+		}, TIMINGS.doubleTapMs);
 		return;
 	}
 
 	const noteProp = td.classList.contains(CLASSES.selectNoteProp) ? td : null;
 	if (noteProp) {
-		if (!isValidSelectNoteProp(app, noteProp)) {
-			picker.dismiss();
-			return;
-		}
-
-		const wasSameTd = noteProp === ui.activeTd;
-		picker.dismiss();
+		if (!isValidSelectNoteProp(app, noteProp)) return;
 		if (!target.closest(`.${CLASSES.metadataPropertyValue}`)) return;
-
-		const isDoubleClick = noteProp === state.lastClickTd && (now - state.lastClickTime) < TIMINGS.doubleTapMs;
-		state.lastClickTime = now;
-		state.lastClickTd = noteProp;
 
 		const propKey = noteProp.getAttribute(ATTRS.propertyKey) ?? '';
 		if (!propKey) return;
 
 		e.preventDefault();
 
-		if (isDoubleClick) {
+		if (doubleTap) {
+			if (ui.modalTimer !== null) { window.clearTimeout(ui.modalTimer); ui.modalTimer = null; }
+			ui.activeTd = null;
 			state.preventNextClick = true;
 			enterInlineEdit(noteProp);
 			return;
 		}
 
-		if (wasSameTd) return;
+		if (noteProp === ui.activeTd) return;
 
 		noteProp.querySelector<HTMLElement>(SELECTORS.contentEditable)?.blur();
 		ui.activeTd = noteProp;
 
 		const activeFile = app.workspace.getActiveFile();
 		if (!activeFile) return;
-		picker.show(noteProp, propKey, activeFile.path, 'note');
-		return;
-	}
 
-	picker.dismiss();
+		if (ui.modalTimer !== null) window.clearTimeout(ui.modalTimer);
+		ui.modalTimer = window.setTimeout(() => {
+			ui.modalTimer = null;
+			if (!noteProp.classList.contains(CLASSES.isEditing)) {
+				picker.show(noteProp, propKey, activeFile.path, 'note');
+			}
+		}, TIMINGS.doubleTapMs);
+	}
 }

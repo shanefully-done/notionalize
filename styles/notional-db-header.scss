@@ -22,6 +22,13 @@ Notionalize DB HEADERS
 	}
 }
 
+// A phone in landscape is 768px wide or more: keep the compact header there too
+body.is-phone .notional-db-header {
+	position: sticky;
+	background: var(--background-primary);
+	padding: 8px $padding-inline-mobile;
+}
+
 .notional-db-title {
 	font-size: 20px;
 	font-weight: 700;
@@ -34,6 +41,11 @@ Notionalize DB HEADERS
 	@include desktop {
 		font-size: 32px;
 	}
+}
+
+// Phone landscape matches the desktop breakpoint but keeps the 20px title
+body.is-phone .notional-db-title {
+	font-size: 20px;
 }
 
 .notional-db-title:hover {
@@ -49,9 +61,11 @@ Notionalize DB HEADERS
 	background-color: transparent;
 }
 
-// On mobile, the base header sits below the sticky database header
-@include mobile {
-	.view-content:has(.notional-db-header) .bases-header {
-		top: $db-header-height-mobile;
+// No hover on a touch screen: the focused title needs a visible outline
+@media (pointer: coarse) {
+	.notional-db-title:focus {
+		outline: 2px solid var(--color-accent);
+		outline-offset: 2px;
+		border-radius: 4px;
 	}
 }

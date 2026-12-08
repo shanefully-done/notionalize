@@ -11,6 +11,8 @@ export const CLASSES = {
 	tag: COLOR_CLASSES.tag,
 	// State modifiers
 	isEditing: 'is-editing',
+	// The cell shows a value chip; the native editor is hidden behind it
+	hasChip: 'has-chip',
 	// Obsidian-owned (Bases views)
 	basesTd: 'bases-td',
 	basesTr: 'bases-tr',
@@ -55,6 +57,7 @@ export const EXCLUDED_PROPERTY_TYPES = new Set([
 export const TIMINGS = {
 	doubleClickMs: 350,
 	doubleTapMs: 350,
+	// Desktop only: the dropdown waits this long for a double-click
 	dropdownDelayMs: 250,
 } as const;
 

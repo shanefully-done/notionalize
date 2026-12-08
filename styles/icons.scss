@@ -172,9 +172,9 @@ $icon-colors-dark: (
 	align-items: center;
 }
 
-// On mobile, hide icon area when on a base (bases-header present as sibling)
+// On mobile, hide icon area on a base view itself (not on a note embedding a base)
 @include mobile {
-	.view-content:has(.bases-header) .notional-icon-area.has-icon {
+	.view-content:has(> .bases-header):not(:has(.inline-title)) .notional-icon-area.has-icon {
 		height: 0;
 	}
 }
@@ -243,14 +243,6 @@ $icon-colors-dark: (
 	left: 0;
 }
 
-// Specific TOUCH device
-.notional-icon-area .notional-add-icon-btn--touch-device {
-	position: absolute;
-	bottom: -14px;
-	left: 0;
-	
-}
-
 // DB header on desktop: the container is a flex column, push the button up
 .notional-db-header .notional-icon-area .notional-add-icon-btn {
 	top: 0;
@@ -293,13 +285,24 @@ $icon-colors-dark: (
 	pointer-events: auto;
 }
 
-// // Mobile : toujours visible sans hover
-// @include mobile {
-// 	.notional-icon-area:not(.has-icon) .notional-add-icon-btn {
-// 		opacity: .5;
-// 		pointer-events: auto;
-// 	}
-// }
+// Touch device: no hover to reveal the button. It stays in normal flow above the
+// title (page header and base header), visible and tappable as soon as the area shows.
+.notional-icon-area .notional-add-icon-btn--touch-device,
+.notional-db-header .notional-icon-area .notional-add-icon-btn--touch-device {
+	position: relative;
+	top: auto;
+	bottom: auto;
+	left: auto;
+	transform: none;
+	margin: 2px 0 4px;
+	opacity: .5;
+	pointer-events: auto;
+}
+
+// Touch device without an icon: the area grows to hold the button above the title
+.notional-icon-area:not(.has-icon):has(> .notional-add-icon-btn--touch-device) {
+	height: auto;
+}
 
 // Hidden once an icon is set
 .notional-icon-area.has-icon .notional-add-icon-btn {
@@ -428,6 +431,7 @@ body.notional-picker-active .notional-add-icon-btn {
 		right: 0;
 		bottom: 0;
 		height: 75vh;
+		height: 75dvh;
 		border-radius: 14px 14px 0 0;
 		border-bottom: none;
 		transform: translateY(100%);
@@ -436,6 +440,26 @@ body.notional-picker-active .notional-add-icon-btn {
 		&.is-visible {
 			transform: translateY(0);
 		}
+	}
+}
+
+// Mobile sheet handle: drag it down to close the picker
+.notional-picker-drag-handle {
+	display: flex;
+	flex: 0 0 auto;
+	align-items: center;
+	justify-content: center;
+	height: 40px;
+	touch-action: none;
+	cursor: grab;
+
+	&::before {
+		content: '';
+		width: 36px;
+		height: 4px;
+		border-radius: 2px;
+		background: var(--text-muted);
+		opacity: 0.4;
 	}
 }
 
@@ -560,6 +584,50 @@ $gradient-size: 32px;
 	flex: 1;
 	min-height: 0;
 	height: auto;
+}
+
+// Touch targets: 44px options, 40px tabs and Remove, a 16px search field
+// (iOS zooms the page on a focused input below 16px), safe-area at the bottom
+.notional-icon-picker.is-mobile {
+	.notional-picker-grid,
+	.notional-picker-grid--emoji {
+		grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+	}
+
+	.notional-icon-option,
+	.notional-emoji-option {
+		min-width: 44px;
+		min-height: 44px;
+	}
+
+	.notional-icon-option {
+		padding: 10px;
+	}
+
+	.notional-emoji-option {
+		font-size: 22px;
+		padding: 8px;
+	}
+
+	.notional-picker-tab {
+		display: flex;
+		align-items: center;
+		min-height: 40px;
+	}
+
+	.notional-picker-remove-btn {
+		min-height: 40px;
+		padding: 0 12px;
+		font-size: 14px;
+	}
+
+	.notional-picker-search {
+		font-size: 16px;
+	}
+
+	.notional-picker-grid-inner {
+		padding-bottom: max(10px, env(safe-area-inset-bottom, 10px));
+	}
 }
 
 .notional-picker-grid-wrapper {

@@ -17,7 +17,7 @@ export function parsePropertyId(id: string): { type: string; name: string } {
 	return dot < 0 ? { type: 'note', name: id } : { type: id.slice(0, dot), name: id.slice(dot + 1) };
 }
 
-export const Platform = { isDesktopApp: true, isMobile: false };
+export const Platform = { isDesktopApp: true, isMobile: false, isPhone: false };
 
 /** Scalar Bases value. */
 export class Value {

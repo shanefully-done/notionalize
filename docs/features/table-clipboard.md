@@ -15,6 +15,7 @@ Cmd/Ctrl+C and Cmd/Ctrl+V work on the cells selected with the keyboard in a base
 
 ## Limits
 
+- Needs a hardware keyboard (the arrow keys select cells, Cmd/Ctrl+C and V copy and paste): without one it does nothing on a phone.
 - Relies on the copy and paste built into Obsidian's table, which can change with an Obsidian release.
 - With text selected, or a cell being edited, copy and paste stay the usual text ones.
 

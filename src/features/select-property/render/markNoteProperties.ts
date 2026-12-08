@@ -43,6 +43,7 @@ export function markNoteProperties(
 			prop.dataset.notionalProp = (prop.getAttribute(ATTRS.propertyKey) ?? '').toLowerCase();
 		} else {
 			prop.removeAttribute(ATTRS.notionColor);
+			prop.classList.remove(CLASSES.hasChip);
 			prop.querySelector(`.${CLASSES.chip}`)?.remove();
 			delete prop.dataset.notionalProp;
 		}

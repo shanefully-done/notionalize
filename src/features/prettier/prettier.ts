@@ -11,12 +11,23 @@ interface AppWithCommands extends App {
 	};
 }
 
-// Formats the active note with Prettier on every save (Cmd+S)
+// Formats the active note with Prettier on every save (Cmd+S) and on demand
 export class PrettierFeature extends Feature {
 	private originalSaveCallback: CheckCallback | undefined;
 
 	onload() {
 		this.hookSaveCommand();
+
+		// Phones have no Cmd+S (Obsidian autosaves): the command palette or the
+		// mobile toolbar formats the note instead.
+		this.plugin.addCommand({
+			id: 'format-active-note',
+			name: 'Format current note',
+			callback: () => {
+				const view = this.app.workspace.getActiveViewOfType(MarkdownView);
+				if (view) void this.formatAndSave(view.editor);
+			},
+		});
 	}
 
 	private hookSaveCommand() {
@@ -48,7 +59,7 @@ export class PrettierFeature extends Feature {
 		try {
 			await this.formatEditor(editor);
 		} finally {
-			this.originalSaveCallback!(false);
+			this.originalSaveCallback?.(false);
 		}
 	}
 

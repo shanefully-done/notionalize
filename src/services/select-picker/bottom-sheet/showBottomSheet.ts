@@ -3,6 +3,8 @@ import { tagColorClass } from '../../colors/constants';
 import { renderSwatches } from '../../colors/palette/renderSwatches';
 import { getColor } from '../../colors/getColor';
 import { dismissModal } from './dismissModal';
+import { registerPickerDismissal } from '../registerPickerDismissal';
+import { setSearchInputAttributes } from '../setSearchInputAttributes';
 
 interface ModalState {
 	activeModal: HTMLElement | null;
@@ -141,11 +143,18 @@ export function showBottomSheet(
 		flexDirection: 'column',
 		willChange: 'transform',
 	});
+	// dvh (iOS 15.4+) follows the visible viewport: kept below the keyboard.
+	// Ignored where unsupported, leaving the vh value above.
+	Object.assign(modal.style, { maxHeight: '90dvh' });
 
 	const dragHandle = createDiv();
 	dragHandle.className = CLASSES.dragHandle;
 	Object.assign(dragHandle.style, {
 		padding: '12px 0 8px',
+		minHeight: '40px',
+		boxSizing: 'border-box',
+		// The drag must not scroll the page; a 40px strip is easy to catch
+		touchAction: 'none',
 		display: 'flex',
 		justifyContent: 'center',
 		alignItems: 'center',
@@ -179,11 +188,13 @@ export function showBottomSheet(
 	input.type = 'text';
 	input.className = CLASSES.input;
 	input.placeholder = 'Search or create…';
+	setSearchInputAttributes(input);
 	Object.assign(input.style, {
 		padding: '10px 12px',
 		border: '1px solid var(--divider-color)',
 		borderRadius: '8px',
-		fontSize: '14px',
+		// 16px: iOS zooms the page in when a focused input is smaller
+		fontSize: '16px',
 		width: '100%',
 		boxSizing: 'border-box',
 	});
@@ -261,36 +272,47 @@ export function showBottomSheet(
 	};
 
 	const onDragEnd = (ev: TouchEvent) => {
+		if (!dragging) return;
 		dragging = false;
-		activeDocument.removeEventListener('touchmove', onDragMove);
-		activeDocument.removeEventListener('touchend', onDragEnd);
-		if (!ev.changedTouches[0]) return;
+		modal.style.removeProperty('touch-action');
 
-		const dy = ev.changedTouches[0].clientY - dragStartY;
+		const touch = ev.changedTouches[0];
+		const dy = touch ? touch.clientY - dragStartY : 0;
 		const modalH = modal.getBoundingClientRect().height;
-		if (dy > modalH * 0.35) {
+		if (touch && dy > modalH * 0.35) {
 			dismissModal(state);
-		} else {
-			modal.classList.remove(CLASSES.noTransition);
-			backdrop.classList.remove(CLASSES.noTransition);
-			window.requestAnimationFrame(() => {
-				modal.style.removeProperty('transform');
-				backdrop.style.removeProperty('opacity');
-			});
+			return;
 		}
+
+		modal.classList.remove(CLASSES.noTransition);
+		backdrop.classList.remove(CLASSES.noTransition);
+		window.requestAnimationFrame(() => {
+			modal.style.removeProperty('transform');
+			backdrop.style.removeProperty('opacity');
+		});
 	};
 
 	dragHandle.addEventListener('touchstart', (ev: TouchEvent) => {
 		if (!ev.touches[0]) return;
 		dragging = true;
 		dragStartY = ev.touches[0].clientY;
-		activeDocument.addEventListener('touchmove', onDragMove, { passive: true });
-		activeDocument.addEventListener('touchend', onDragEnd);
+		// The page must not scroll under the finger while the sheet follows it
+		Object.assign(modal.style, { touchAction: 'none' });
 	}, { passive: true });
 
+	// For the sheet's lifetime: a touchmove listener added per touchstart misses
+	// the moves of a touch that began outside the handle
+	activeDocument.addEventListener('touchmove', onDragMove, { passive: true });
+	activeDocument.addEventListener('touchend', onDragEnd);
+	activeDocument.addEventListener('touchcancel', onDragEnd);
+
+	// A press on the backdrop (or anywhere outside the sheet) or Escape closes it
+	const removeDismissal = registerPickerDismissal(modal, 'pointerdown', () => dismissModal(state));
 	state.modalDragCleanup = () => {
 		activeDocument.removeEventListener('touchmove', onDragMove);
 		activeDocument.removeEventListener('touchend', onDragEnd);
+		activeDocument.removeEventListener('touchcancel', onDragEnd);
+		removeDismissal();
 	};
 
 	activeDocument.body.appendChild(backdrop);

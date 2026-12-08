@@ -8,6 +8,7 @@ export interface PickerUIState {
 	activeBackdrop: HTMLElement | null;
 	activeTd: HTMLElement | null;
 	dropdownTimer: number | null;
+	dropdownCleanup: (() => void) | null;
 	modalDragCleanup: (() => void) | null;
 	modalTimer: number | null;
 }

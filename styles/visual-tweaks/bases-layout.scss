@@ -262,3 +262,11 @@ body.theme-dark:where(.notional-feature-tweak-bases-layout) {
     display: none;
   }
 }
+
+// Phones have no hover to reveal what the one-line row clips: let it wrap
+body.is-phone:where(.notional-feature-tweak-bases-layout) {
+  .bases-list-item .bases-list-item-properties {
+    max-height: none;
+    overflow: visible;
+  }
+}

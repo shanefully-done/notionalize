@@ -15,9 +15,10 @@ import { clearIcons } from './clearIcons';
 import { createInlineIconExtension, refreshIconsEffect } from './codemirror-decoration';
 import { ResolvedIconConfig } from './types';
 import { CLASSES, OWN_CLASSES, SELECTORS } from './constants';
-import { cls, isTouchDevice } from '@wbe/utils';
+import { cls } from '@wbe/utils';
 
-const IS_TOUCH_DEVICE = isTouchDevice();
+// maxTouchPoints, not isTouchDevice(): the latter is false in some emulated touch setups
+const IS_TOUCH_DEVICE = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
 
 const NO_ICON: ResolvedIconConfig = { icon: '', color: 'default', source: 'default' };
 

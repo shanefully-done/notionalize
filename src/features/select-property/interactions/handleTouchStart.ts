@@ -14,7 +14,8 @@ export function handleTouchStart(e: TouchEvent, deps: InteractionDeps): void {
 	const target = e.target as HTMLElement;
 	const touch = e.touches[0];
 
-	// Backdrop tap: prevent scroll bleed-through, touchend will dismiss
+	// Press on the backdrop: prevent scroll bleed-through; the picker service
+	// closes the sheet on that press
 	if (ui.activeModal && !ui.activeModal.contains(target)) {
 		e.preventDefault();
 		state.touchStartEl = null;

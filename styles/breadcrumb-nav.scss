@@ -2,3 +2,22 @@
 .view-header-title-parent > .notional-breadcrumb-duplicate {
 	display: none;
 }
+
+// Phone, inline title on: the view header is hidden, so the same breadcrumb
+// moves inside the note, above the title (see syncInlineBreadcrumb.ts).
+// The header class styles the segments; the row keeps its own size in the
+// note (the header's flex-basis would stretch it in a flex parent) and wraps
+// long paths instead of clipping them.
+.notional-breadcrumb-row.view-header-title-parent {
+	flex: 0 0 auto;
+	flex-wrap: wrap;
+	align-items: center;
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+}
+
+@media (pointer: coarse) {
+	.notional-breadcrumb-row .view-header-breadcrumb {
+		padding-block: 8px;
+	}
+}

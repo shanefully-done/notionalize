@@ -159,6 +159,22 @@
 	}
 }
 
+// No hover on a touch screen: the button stays visible, and the name cell keeps
+// room on its right so the chip does not slide under it
+@media (hover: none) {
+	.notional-mention-open {
+		@include feature(title-mention) {
+			display: inline-flex;
+		}
+	}
+
+	.bases-table-cell:has(> .notional-mention-open) {
+		@include feature(title-mention) {
+			padding-right: 72px;
+		}
+	}
+}
+
 .notional-mention-open-icon {
 	display: inline-flex;
 

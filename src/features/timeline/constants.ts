@@ -48,6 +48,9 @@ export const SIDEBAR_MIN_TRACK = 200;
 export const MOBILE_WIDTH = 600;
 export const MIN_ALL_DAY_WIDTH = 2;
 
+// Touch hit area (px) each side of a bar edge; a bar narrower than both is moved, never resized
+export const TOUCH_RESIZE_HIT_WIDTH = 24;
+
 // Range padding around items, in days, per zoom
 export const RANGE_PADDING_DAYS: Record<Zoom, number> = {
 	hour: 3,
@@ -80,6 +83,7 @@ export const CLASSES = {
 	toolbarSpacer: 'notional-timeline-toolbar-spacer',
 	toolbarBtn: 'notional-timeline-toolbar-btn',
 	toolbarCount: 'notional-timeline-toolbar-count',
+	toolbarDelete: 'notional-timeline-toolbar-delete',
 	zoomSelect: 'notional-timeline-zoom',
 	scroller: 'notional-timeline-scroller',
 	canvas: 'notional-timeline-canvas',
@@ -126,6 +130,7 @@ export const CLASSES = {
 	empty: 'notional-timeline-empty',
 	bodyDragging: 'notional-timeline-dragging',
 	selectionHint: 'notional-timeline-selection-hint',
+	selectionHintShortcut: 'notional-timeline-selection-hint-shortcut',
 	isSelected: 'is-selected',
 	isVisible: 'is-visible',
 	// State modifiers

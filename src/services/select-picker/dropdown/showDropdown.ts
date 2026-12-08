@@ -2,11 +2,14 @@ import { ATTRS, CLASSES, SELECTORS } from '../constants';
 import { getColor } from '../../colors/getColor';
 import { makeOptionEl } from './makeOptionEl';
 import { dismissDropdown } from './dismissDropdown';
+import { registerPickerDismissal } from '../registerPickerDismissal';
+import { setSearchInputAttributes } from '../setSearchInputAttributes';
 
 interface DropdownState {
 	dropdownTimer: number | null;
 	activeDropdown: HTMLElement | null;
 	activeTd: HTMLElement | null;
+	dropdownCleanup: (() => void) | null;
 }
 
 interface ShowDropdownCallbacks {
@@ -70,6 +73,7 @@ export function showDropdown(
 	input.type = 'text';
 	input.className = CLASSES.input;
 	input.placeholder = 'Search or create…';
+	setSearchInputAttributes(input);
 	dropdown.appendChild(input);
 
 	const list = createDiv();
@@ -161,6 +165,38 @@ export function showDropdown(
 		dropdown.classList.add(CLASSES.isVisible);
 	}));
 
-	window.setTimeout(() => input.focus(), 0);
+	window.setTimeout(() => {
+		// Only a pointer that can hover gets the keyboard on open: on a tablet
+		// the user taps the field to search
+		if (window.matchMedia('(hover: hover)').matches) input.focus();
+	}, 0);
+
+	// Close when the anchor scrolls away or the visible viewport changes (rotation,
+	// window resize). The keyboard only shrinks the height: a field being typed in
+	// keeps its dropdown, a rotation or window resize changes the width.
+	const viewport = window.visualViewport;
+	const viewportWidth = viewport?.width ?? 0;
+	const onScroll = (ev: Event) => {
+		if (dropdown.contains(ev.target as Node)) return;
+		dismissDropdown(state);
+	};
+	const onViewportResize = () => {
+		// On a touch screen the keyboard shrinks the height only: keep the field
+		// being typed in. A rotation or window resize changes the width.
+		const keyboard = navigator.maxTouchPoints > 0 &&
+			activeDocument.activeElement === input &&
+			viewport?.width === viewportWidth;
+		if (keyboard) return;
+		dismissDropdown(state);
+	};
+	activeDocument.addEventListener('scroll', onScroll, true);
+	viewport?.addEventListener('resize', onViewportResize);
+	const removeDismissal = registerPickerDismissal(dropdown, 'mousedown', () => dismissDropdown(state));
+	state.dropdownCleanup = () => {
+		activeDocument.removeEventListener('scroll', onScroll, true);
+		viewport?.removeEventListener('resize', onViewportResize);
+		removeDismissal();
+	};
+
 	return dropdown;
 }

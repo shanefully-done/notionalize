@@ -17,6 +17,7 @@ interactions/
   handleTouchStart.ts    — Mobile: remembers the cell a touch starts on
   trackTouchMove.ts      — Mobile: a touch past 8px is a scroll, not a tap
   handleTouchEnd.ts      — Mobile: opens the bottom sheet or starts the inline edit (double tap)
+  isDoubleTap.ts         — Pure: same element, inside the double-tap window (computed once per tap)
   blockNativeClick.ts    — Blocks Obsidian's click handler on the cells handled here
 
 inline-edit/
@@ -71,21 +72,26 @@ bottom sheet).
 |---|---|
 | Single click | Shows dropdown picker (250ms delay to allow double-click) |
 | Double click | Inline edit with keyboard |
-| Escape / outside click | Dismiss |
+| Escape / outside click | Dismiss (the picker service) |
 
-### Mobile (`src/utils/isMobile.ts`: touchpoints > 0 AND width < 768px)
+### Mobile (`src/utils/isMobile.ts`: touchpoints > 0 AND (phone or width < 768px))
 | Action | Result |
 |---|---|
-| Single tap | Shows bottom-sheet modal — no keyboard |
+| Single tap | Shows bottom-sheet modal — no keyboard; waits out `TIMINGS.doubleTapMs` (350ms) so a double tap still wins |
 | Double tap | Inline edit with keyboard |
-| Tap backdrop | Dismiss |
-| Escape | Dismiss |
+| Tap backdrop | Dismiss (the picker service) |
+| Escape | Dismiss (the picker service) |
+| Swipe the handle down | Dismiss |
+
+A tablet (touch, not a phone, 768px or wider) gets the dropdown, whose search field only takes focus on a hover-capable pointer; the tap on the field opens the keyboard.
 
 ## Key state (the picker's UIState, `picker.ui`)
 - `activeDropdown` / `activeModal` — currently open UI elements (the palette is tracked by `colors/palette/paletteState`)
 - `activeBackdrop` — backdrop element for the bottom-sheet
 - `activeTd` — the cell/property that triggered the open picker
-- `dropdownTimer` / `modalTimer` — pending setTimeout handles
+- `dropdownTimer` / `modalTimer` — pending setTimeout handles (`dropdownTimer`: desktop 250ms; `modalTimer`: touch, `TIMINGS.doubleTapMs`, so a double tap cannot land on the sheet's backdrop)
+- `dropdownCleanup` / `modalDragCleanup` — the listeners of the open picker (outside press, Escape, scroll, viewport resize; drag), removed on dismiss
+- `has-chip` (the cell's class, not in `ui`) — set by `updateChip` while a chip is shown, so the CSS hides the native editor without `:has()` (WebKit before 15.4)
 
 ## Persistent data
 - `colorMap` — `ColorStore.map` (`value → notion-color-name`), persisted under `selectColors`
@@ -96,7 +102,7 @@ bottom sheet).
 `select.options` of the base (or of all bases in the note panel), then `collectOptions`: the `DEFAULT_OPTIONS` of the property (`services/select-picker/constants.ts`: the common statuses for `status`, offered in every base) followed by the values already used (folder of the base, or vault). A value created in a base stays specific to it (only stored in its notes).
 
 ## Dismiss logic
-`dismissDropdown` and `dismissModal` accept the `UIState` object and mutate it in place. Both are safe to call when nothing is open.
+`dismissDropdown` and `dismissModal` accept the `UIState` object and mutate it in place. Both are safe to call when nothing is open, and both run the listeners of the picker they close. The picker service closes an open picker on a press outside its panel and on Escape (`services/select-picker/registerPickerDismissal.ts`); the feature's handlers no longer dismiss on an outside tap, they only open (and toggle) their own pickers and start the inline edit. The service also closes the dropdown when the document scrolls or the visual viewport resizes.
 
 ## Phase 2 (future)
 `dropdown/` and `bottom-sheet/` are kept separate to facilitate future unification via native APIs (`<dialog>`, Popover API) and custom elements.

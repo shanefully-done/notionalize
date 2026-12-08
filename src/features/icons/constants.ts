@@ -1060,6 +1060,7 @@ export const CLASSES = {
 	pickerSearchIco: 'notional-picker-search-ico',
 	pickerSearch: 'notional-picker-search',
 	pickerScrollOuter: 'notional-picker-scroll-outer',
+	pickerDragHandle: 'notional-picker-drag-handle',
 	pickerGridWrapper: 'notional-picker-grid-wrapper',
 	pickerGridInner: 'notional-picker-grid-inner',
 	pickerGrid: 'notional-picker-grid',

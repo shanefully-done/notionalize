@@ -12,6 +12,7 @@ Turn it on in *Settings → Notionalize → Visual tweaks* (off by default). It 
 
 ## Limits
 
+- The lighter dark-mode accent uses `color-mix()`, missing before iOS 16.2 / Chrome 111: there the plain accent color is used.
 - Styles Obsidian's own interface (its `.bases-*`, `.metadata-*`, tab and heading classes), which can change with an Obsidian release, as can a community theme.
 
 ## What it writes

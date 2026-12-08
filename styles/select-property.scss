@@ -58,8 +58,9 @@
 	}
 }
 
-// Hide contenteditable when chip is injected (chip handles the visual)
-.notional-select-cell:not(.is-editing):has(.notional-value-chip) [contenteditable] {
+// Hide contenteditable when chip is injected (chip handles the visual).
+// `has-chip` is set by updateChip: :has() is missing on WebKit before 15.4
+.notional-select-cell:not(.is-editing).has-chip [contenteditable] {
 	display: none;
 }
 
@@ -69,7 +70,7 @@
 }
 
 // Hide list-bullet when the chip is shown (list view)
-.notional-select-cell:not(.is-editing):has(.notional-value-chip) .list-bullet {
+.notional-select-cell:not(.is-editing).has-chip .list-bullet {
 	display: none;
 }
 
@@ -123,7 +124,7 @@
 }
 
 // Hide native rendered value in list/card view when chip is injected
-.notional-select-cell:not(.is-editing):has(.notional-value-chip) .bases-rendered-value {
+.notional-select-cell:not(.is-editing).has-chip .bases-rendered-value {
 	display: none;
 }
 
@@ -162,7 +163,7 @@
 }
 
 // Hide contenteditable when chip is injected (unless editing)
-.notional-select-note-property:not(.is-editing):has(.notional-value-chip) .metadata-property-value [contenteditable] {
+.notional-select-note-property:not(.is-editing).has-chip .metadata-property-value [contenteditable] {
 	display: none !important;
 }
 
@@ -327,6 +328,39 @@
 	}
 }
 
+// ─── Touch targets ───────────────────────────────────────────────────────────
+// A finger needs 40px: the rows grow, the color controls keep their visual size
+// and an invisible ::after widens the target. The palette gap becomes the target
+// pitch, so two swatches' targets do not overlap.
+body.is-mobile {
+	.notional-select-option {
+		min-height: 40px;
+	}
+
+	.notional-color-btn,
+	.notional-color-swatch {
+		position: relative;
+
+		&::after {
+			content: '';
+			position: absolute;
+		}
+	}
+
+	.notional-color-btn::after { inset: -13px; }
+	.notional-color-swatch::after { inset: -11px; }
+
+	// The picker of a tablet: 16px, or iOS zooms the page when the field is tapped
+	.notional-select-dropdown .notional-select-input {
+		font-size: 16px;
+	}
+
+	.notional-color-palette-popup {
+		gap: 22px;
+		max-width: 320px;
+	}
+}
+
 .theme-dark .notional-color-btn {
 	border-color: rgba(255, 255, 255, 0.15);
 }
@@ -395,12 +429,18 @@
 }
 
 .notional-select-bottom-sheet {
+	// dvh follows the visible viewport, above the mobile toolbars and keyboard
 	height: 60vh;
+	height: 60dvh;
 	border-radius: 16px 16px 0 0;
 	transform: translateY(100%);
 	transition: transform 0.3s cubic-bezier(0.32, 0.72, 0, 1), height 0.25s ease, border-radius 0.25s ease;
 
 	&.is-visible { transform: translateY(0); }
-	&.is-expanded { height: 90vh; border-radius: 0; }
+	&.is-expanded {
+		height: 90vh;
+		height: 90dvh;
+		border-radius: 0;
+	}
 	&.no-transition { transition: none; }
 }

@@ -17,7 +17,7 @@ import { writeFrontmatterValue } from './writeFrontmatterValue';
 import type { ActiveFileListener, PickerContext, PickerUIState } from './types';
 
 /**
- * The select picker (dropdown on desktop, bottom sheet on phones), always loaded.
+ * The select picker (dropdown on desktop and tablets, bottom sheet on phones), always loaded.
  * Select chips, board and timeline open it, so none of them depends on another feature.
  * Owns the shared UI state and the select.options declared across all the bases.
  */
@@ -28,6 +28,7 @@ export class SelectPicker extends Component {
 		activeBackdrop: null,
 		activeTd: null,
 		dropdownTimer: null,
+		dropdownCleanup: null,
 		modalDragCleanup: null,
 		modalTimer: null,
 	};
@@ -118,7 +119,8 @@ export class SelectPicker extends Component {
 	}
 
 	/**
-	 * Shows the bottom sheet on phones, the dropdown otherwise, for the value of
+	 * Shows the bottom sheet on phones (any orientation) and on touch screens
+	 * narrower than 768 px, the dropdown otherwise, for the value of
 	 * fmKeyStr in the note at sourcePath. onChange fires before the write.
 	 */
 	show(anchor: HTMLElement, fmKeyStr: string, sourcePath: string, context: PickerContext, onChange?: (value: string) => void): void {

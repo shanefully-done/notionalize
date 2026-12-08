@@ -19,7 +19,7 @@ export function processCells(
 	container.querySelectorAll<HTMLElement>(`.${CLASSES.basesTd}[${ATTRS.property}]`).forEach(td => {
 		const prop = td.getAttribute(ATTRS.property) ?? '';
 		if (prop.startsWith('file.')) {
-			td.classList.remove(CLASSES.selectCell);
+			td.classList.remove(CLASSES.selectCell, CLASSES.hasChip);
 			td.removeAttribute(ATTRS.notionColor);
 			td.querySelector(`.${CLASSES.chip}`)?.remove();
 			return;
@@ -46,6 +46,7 @@ export function processCells(
 			td.dataset.notionalProp = normalizeKey(prop);
 		} else {
 			td.removeAttribute(ATTRS.notionColor);
+			td.classList.remove(CLASSES.hasChip);
 			td.querySelector(`.${CLASSES.chip}`)?.remove();
 			delete td.dataset.notionalProp;
 		}

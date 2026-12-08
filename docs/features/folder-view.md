@@ -8,6 +8,7 @@ Clicking a folder in the file explorer opens its folder note: the note with the 
 
 - Click the name of a folder: its folder note opens in the current tab. `X.md` wins over `X.base`.
 - A folder without a folder note folds and unfolds as usual. The chevron always folds the folder.
+- On a phone, opening a folder note also closes the sidebar drawers so the note is visible.
 
 ## Settings
 
