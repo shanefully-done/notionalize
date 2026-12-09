@@ -86,7 +86,14 @@ export function attachLongPress(el: HTMLElement, o: LongPressOptions): void {
 		timer = window.setTimeout(() => {
 			timer = 0;
 			if (!tracking) return;
-			if (!el.isConnected) { stop(); return; }
+			if (!el.isConnected) {
+				// A re-render replaced the row under the finger: this press has no title
+				// left to open a menu for, and the release's synthesized click would land
+				// on the new title. Swallow that tail so a long press never opens the note.
+				swallowTouchTail(view);
+				stop();
+				return;
+			}
 			armed = true;
 		}, LONG_PRESS_MS);
 	});
