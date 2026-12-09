@@ -69,3 +69,15 @@ body.is-phone .notional-db-title {
 		border-radius: 4px;
 	}
 }
+
+// A base shows its name twice on mobile (phone and tablet): Obsidian's view header title,
+// then the database header's title below it. Hide the native title text of base leaves
+// only — the bar and its buttons stay, and a note (`data-type="markdown"`) keeps its own
+// header title. Both classes sit on the same <body>, which `@include feature()` cannot
+// express as an ancestor, so its feature class is written out here: with the feature off
+// the native title comes back.
+body.is-mobile:where(.notional-feature-database-header) {
+	.workspace-leaf-content[data-type="bases"] .view-header-title {
+		display: none;
+	}
+}
