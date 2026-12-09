@@ -7,7 +7,7 @@ What a touch synthesizes after a long press opened a menu or a drag ended, share
 
 ## Modules
 - `shouldSwallow.ts`: pure decision, `shouldSwallow(type, detail)`: the four events of the tail, but not a keyboard click (`detail === 0`).
-- `swallowTouchTail.ts`: `swallowTouchTail(view)` listens on the view at capture for `contextmenu`, `mousedown`, `mouseup` and `click`; it ends on the next `pointerdown`, or after `TOUCH_TAIL_MAX_MS` (`src/shared/constants.ts`) when no press follows, and returns its disarm function. Call it when the menu opens (at the release) or the drag ends.
+- `swallowTouchTail.ts`: `swallowTouchTail(view)` listens on the view at capture for `contextmenu`, `mousedown`, `mouseup` and `click`; it ends on the next `pointerdown`, or after `TOUCH_TAIL_MAX_MS` (`src/shared/constants.ts`) when no press follows, and returns its disarm function. Call it when the menu opens (at the release), the drag ends, or a long press finds its element replaced by a re-render before the release (the click would land on the new element).
 - `constants.ts`: `TOUCH_TAIL_EVENTS`, the events of the tail.
 
 ## Users

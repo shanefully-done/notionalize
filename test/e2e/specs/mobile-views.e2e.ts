@@ -2,7 +2,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { RUN_DIR } from '../harness/constants';
-import type { ObsidianPage } from '../harness/ObsidianPage';
 import {
 	LANDSCAPE_PHONE_VIEWPORT, PHONE_VIEWPORT,
 	emulateDesktop, emulateMobile, setMobileViewport,
@@ -187,6 +186,13 @@ describe('mobile emulation: board and timeline', () => {
 		await page().waitFor((scope: string) => document.querySelectorAll(`${scope} .notional-timeline-bar`).length > 0, '.workspace-leaf.mod-active');
 	}
 
+	/** Expands the list, whether the saved layout starts collapsed or already shows it. */
+	async function openTimelineList(): Promise<void> {
+		const show = await page().evaluate(() => !!document.querySelector<HTMLElement>('.workspace-leaf.mod-active button[aria-label="Show list"]'));
+		if (show) await page().tap(`.workspace-leaf.mod-active button[aria-label="Show list"]`);
+		await page().waitFor(() => document.querySelector(`.workspace-leaf.mod-active .notional-timeline-canvas`)?.classList.contains('has-sidebar'));
+	}
+
 	/** Center of a card of the board, scrolled into view. */
 	function cardPoint(title: string) {
 		return page().waitFor((t: string, scope: string) => {
@@ -236,6 +242,28 @@ describe('mobile emulation: board and timeline', () => {
 	}
 
 	interface Point { x: number; y: number }
+
+	/**
+	 * Center of a list title once no render replaces it between polls. Expanding the
+	 * list ends with a ResizeObserver render that rebuilds every row; pressing before
+	 * it would press an element that is about to be detached.
+	 */
+	async function stableTitlePoint(title: string): Promise<Point> {
+		// The observer runs on a rendering step: force one in the hidden window
+		await page().send('Page.captureScreenshot', { format: 'png' }).catch(() => undefined);
+		return page().waitFor((t: string, scope: string) => {
+			const el = Array.from(document.querySelectorAll<HTMLElement>(`${scope} .notional-timeline-sidebar-title`))
+				.find(e => e.textContent?.includes(t));
+			if (!el) return null;
+			const w = window as unknown as { __stableTitle?: HTMLElement };
+			if (w.__stableTitle !== el) {
+				w.__stableTitle = el;
+				return null;
+			}
+			const rect = el.getBoundingClientRect();
+			return rect.width ? { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 } : null;
+		}, title, '.workspace-leaf.mod-active');
+	}
 
 	/** One touch event through CDP, so a press can be inspected while it is still held. */
 	async function touch(type: 'touchStart' | 'touchMove' | 'touchEnd', point: Point = { x: 0, y: 0 }): Promise<void> {
@@ -421,18 +449,45 @@ describe('mobile emulation: board and timeline', () => {
 		await page().waitFor((w: number) => innerWidth === w, PHONE_VIEWPORT.width);
 	}, TIMEOUT);
 
-	it('board: an edge swipe on the board does not open a drawer', async () => {
+	it('board: an edge swipe opens the drawer exactly when the native table does', async () => {
+		// The drawer gesture is Obsidian's own, at the window edge: judge the board
+		// against the native table rather than against a count of our choosing.
+		const drawers = () => page().evaluate(() => Array.from(document.querySelectorAll('.workspace-drawer'))
+			.filter(el => (el as HTMLElement).offsetParent !== null).length);
+		// Inside the content, 60 px from its left edge
+		const edgeSwipe = await page().waitFor(() => {
+			const leaf = document.querySelector('.workspace-leaf.mod-active')?.getBoundingClientRect();
+			return leaf?.width ? { x: leaf.x + 60, y: leaf.y + 200, end: leaf.x + 60 + 280 } : null;
+		});
+
+		await openBase(page(), BASE, 'Table');
+		await page().waitFor(() => !!document.querySelector('.workspace-leaf.mod-active .bases-table-container'));
+		await page().swipe({ x: edgeSwipe.x, y: edgeSwipe.y }, { x: edgeSwipe.end, y: edgeSwipe.y });
+		await sleep(300);
+		const native = await drawers();
+
+		await closeOpenDrawers();
 		await openBoard();
+		// The board scrolls horizontally: an edge swipe must not also scroll it into the drawer
 		await page().evaluate(() => {
 			const root = document.querySelector<HTMLElement>('.workspace-leaf.mod-active .notional-board');
 			if (root) root.scrollLeft = 0;
 		});
-		await page().swipe({ x: 12, y: 200 }, { x: 320, y: 200 });
+		await page().swipe({ x: edgeSwipe.x, y: edgeSwipe.y }, { x: edgeSwipe.end, y: edgeSwipe.y });
 		await sleep(300);
+		const board = await drawers();
 		await screenshot('20-board-edge.png');
-		expect(await page().evaluate(() => Array.from(document.querySelectorAll('.workspace-drawer'))
-			.filter(el => (el as HTMLElement).offsetParent !== null).length)).toBe(0);
+		expect({ native, board }).toEqual({ native, board: native });
 	}, TIMEOUT);
+
+	/** The left drawer is a modal in the phone UI: close it so the next view is usable. */
+	async function closeOpenDrawers(): Promise<void> {
+		await page().evaluate(() => {
+			document.querySelectorAll<HTMLElement>('.workspace-drawer.mod-left.is-active .workspace-drawer-header-icon')
+				.forEach(el => el.click());
+		});
+		await sleep(200);
+	}
 
 	// ─── Timeline ─────────────────────────────────────────────────────────────
 
@@ -481,15 +536,9 @@ describe('mobile emulation: board and timeline', () => {
 
 	it('timeline: a long press on a list title opens its menu, not the note', async () => {
 		await openTimeline();
-		await page().tap(`.workspace-leaf.mod-active button[aria-label="Show list"]`);
-		await page().waitFor(() => document.querySelector(`.workspace-leaf.mod-active .notional-timeline-canvas`)?.classList.contains('has-sidebar'));
+		await openTimelineList();
 		const before = await activePath(page());
-		const titlePoint = await page().waitFor(() => {
-			const el = Array.from(document.querySelectorAll(`.workspace-leaf.mod-active .notional-timeline-sidebar-title`))
-				.find(t => t.textContent?.includes('Task A'));
-			const rect = el?.getBoundingClientRect();
-			return rect && rect.width ? { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 } : null;
-		});
+		const titlePoint = await stableTitlePoint('Task A');
 		await page().longPress(titlePoint, 700);
 		await page().waitFor(() => !!document.querySelector('.menu'));
 		await settleMenu();
@@ -504,6 +553,39 @@ describe('mobile emulation: board and timeline', () => {
 		await closeMenu();
 	}, TIMEOUT);
 
+	it('timeline: a re-render during a long press on a list title does not open the note', async () => {
+		await openTimeline();
+		await openTimelineList();
+		const titlePoint = await stableTitlePoint('Task A');
+		const before = await activePath(page());
+		expect(await page().evaluate((pt: { x: number; y: number }) => {
+			const title = document.elementFromPoint(pt.x, pt.y)?.closest<HTMLElement>('.notional-timeline-sidebar-title');
+			title?.setAttribute('data-pressed-title', '1');
+			return !!title;
+		}, titlePoint)).toBe(true);
+		await withTouch(async () => {
+			await touch('touchStart', titlePoint);
+			await sleep(100);
+			// A color update re-renders every row while the finger is still down. The press
+			// timer then finds its title detached: the release's click lands on the new one.
+			await page().evaluate(async () => {
+				const colors = (app.plugins.plugins.notionalize.features as unknown as { context: { services: { colors: { set(v: string, c: string | null): Promise<void> } } } })
+					.context.services.colors;
+				await colors.set('notional-e2e-race', 'red');
+			});
+			await page().waitFor(() => !document.querySelector('[data-pressed-title="1"]'));
+			await sleep(500);
+		});
+		await sleep(300);
+		await page().evaluate(async () => {
+			const colors = (app.plugins.plugins.notionalize.features as unknown as { context: { services: { colors: { set(v: string, c: string | null): Promise<void> } } } })
+				.context.services.colors;
+			await colors.set('notional-e2e-race', null);
+		});
+		expect(await activePath(page())).toBe(before);
+		expect(await page().evaluate(() => !!document.querySelector('.workspace-leaf.mod-active .notional-timeline-canvas'))).toBe(true);
+		await dismissMenu();
+	}, TIMEOUT);
 	it('timeline: Select in the bar menu shows the touch delete button, which removes the note', async () => {
 		await createFile(page(), 'Tasks/Timeline delete.md', `---\nstatus: Done\nstart: ${today()}\nend: ${today()}\n---\n`);
 		await openTimeline();
@@ -655,7 +737,7 @@ describe('mobile emulation: board and timeline', () => {
 		await page().tap({ x: geom.refX + 4, y: geom.y });
 		await page().waitFor(() => !!document.querySelector('.workspace-leaf.mod-active .notional-timeline-ghost.is-visible'));
 		await page().tap({ x: geom.left + ghost.left + ghost.width - 8, y: geom.y });
-		const created = await page().waitFor(() => app.vault.getMarkdownFiles().find((f: { path: string }) => f.path.startsWith('MobileCreate/') && !f.path.endsWith('Ref.md'))?.path ?? null);
+		const created = await page().waitFor<string>(() => app.vault.getMarkdownFiles().find((f: { path: string }) => f.path.startsWith('MobileCreate/') && !f.path.endsWith('Ref.md'))?.path ?? null);
 		expect((await frontmatter(page(), created)).start).toBe(expected);
 		expect(await page().evaluate(() => app.vault.getMarkdownFiles().filter((f: { path: string }) => f.path.startsWith('MobileCreate/')).length)).toBe(countBefore + 1);
 	}, TIMEOUT);
