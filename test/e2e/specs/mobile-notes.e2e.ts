@@ -2,9 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { RUN_DIR } from '../harness/constants';
-import type { ObsidianPage } from '../harness/ObsidianPage';
 import {
-	LANDSCAPE_PHONE_VIEWPORT, PHONE_VIEWPORT,
+	LANDSCAPE_PHONE_VIEWPORT, PHONE_VIEWPORT, TABLET_VIEWPORT,
 	emulateDesktop, emulateMobile, setMobileViewport,
 } from '../harness/mobile';
 import { useObsidian } from '../harness/useObsidian';
@@ -32,12 +31,14 @@ describe('mobile emulation: folder notes, bases header, icons and tag colors', (
 	}
 
 	/**
-	 * Phone emulation around a test: the reloaded app is ready, side-peek is off,
+	 * Mobile emulation around a test: the reloaded app is ready, side-peek is off,
 	 * and the desktop UI with side-peek is restored in `finally`, even on failure.
+	 * `phone: false` plus a viewport gives the wide touch (tablet) case.
 	 */
-	async function underPhone(run: () => Promise<void>): Promise<void> {
+	async function underMobile(run: () => Promise<void>, options: { phone?: boolean; viewport?: { width: number; height: number } } = {}): Promise<void> {
 		try {
-			await emulateMobile(page(), { phone: true });
+			await emulateMobile(page(), { phone: options.phone ?? true });
+			if (options.viewport) await setMobileViewport(page(), options.viewport);
 			await page().waitFor(() => {
 				const { features } = app.plugins.plugins.notionalize;
 				const enabled = features.definitions.filter((d: { id: string; desktopOnly: boolean }) => !d.desktopOnly && features.isEnabled(d.id));
@@ -112,6 +113,26 @@ describe('mobile emulation: folder notes, bases header, icons and tag colors', (
 		return page().evaluate((p: string) => !!document.querySelector(`.workspace-drawer .nav-folder-title[data-path="${p}"]`)?.closest('.nav-folder')?.classList.contains('is-collapsed'), folderPath);
 	}
 
+	/** The native view-header title of the active base leaf next to the injected one. */
+	function baseTitleState() {
+		return page().waitFor(() => {
+			const leaf = document.querySelector('.workspace-leaf.mod-active');
+			const content = leaf?.querySelector('.workspace-leaf-content');
+			const nativeTitle = leaf?.querySelector<HTMLElement>('.view-header-title');
+			const dbTitle = leaf?.querySelector<HTMLElement>('.notional-db-title');
+			if (!leaf || content?.getAttribute('data-type') !== 'bases' || !nativeTitle || !dbTitle) return null;
+			const buttons = Array.from(leaf.querySelectorAll<HTMLElement>('.view-header .clickable-icon'))
+				.filter(el => { const rect = el.getBoundingClientRect(); return rect.width > 0 && rect.height > 0; });
+			return {
+				nativeDisplay: getComputedStyle(nativeTitle).display,
+				nativeText: nativeTitle.textContent,
+				dbDisplay: getComputedStyle(dbTitle).display,
+				dbWidth: dbTitle.getBoundingClientRect().width,
+				visibleButtons: buttons.length,
+			};
+		});
+	}
+
 	/** Waits until a bottom sheet has finished sliding up (its bottom edge on the viewport bottom). */
 	async function settleSheet(selector: string): Promise<void> {
 		await page().waitFor((sel: string) => {
@@ -161,13 +182,21 @@ describe('mobile emulation: folder notes, bases header, icons and tag colors', (
 		}, color);
 	}
 
-	/** Center of a reading-view tag, if the touch would land on the tag itself. */
+	/** Center of a reading-view tag, once its rect held still (the icon area shifts the text in). */
 	function tagPoint(name: string) {
 		return page().waitFor((n: string) => {
 			const el = Array.from(document.querySelectorAll<HTMLElement>(`.workspace-leaf.mod-active .markdown-reading-view a.tag`))
 				.find(tag => tag.textContent?.trim().replace(/^#/, '') === n);
 			const rect = el?.getBoundingClientRect();
-			if (!rect || !rect.width) return null;
+			if (!el || !rect?.width || !rect.height) return null;
+			const sig = `${Math.round(rect.x)},${Math.round(rect.y)},${Math.round(rect.width)},${Math.round(rect.height)}`;
+			const state = window as unknown as { __tagSettled?: { name?: string; sig?: string; count?: number } };
+			if (state.__tagSettled?.name !== n || state.__tagSettled.sig !== sig) {
+				state.__tagSettled = { name: n, sig, count: 1 };
+				return null;
+			}
+			state.__tagSettled.count = (state.__tagSettled.count ?? 1) + 1;
+			if (state.__tagSettled.count < 3) return null;
 			const point = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
 			return document.elementsFromPoint(point.x, point.y).some(e => e.classList.contains('tag')) ? point : null;
 		}, name);
@@ -196,7 +225,7 @@ describe('mobile emulation: folder notes, bases header, icons and tag colors', (
 	// ── Folder notes ──────────────────────────────────────────────────────────
 
 	it('folder without a folder note folds and unfolds on a tap, and its chevron still folds it', async () => {
-		await underPhone(async () => {
+		await underMobile(async () => {
 			await ensureFolder('No Note');
 			await page().evaluate(() => app.commands.executeCommandById('file-explorer:open'));
 
@@ -236,7 +265,7 @@ describe('mobile emulation: folder notes, bases header, icons and tag colors', (
 	}, 180_000);
 
 	it('folder with a folder note opens the note on a tap of its name', async () => {
-		await underPhone(async () => {
+		await underMobile(async () => {
 			await page().evaluate(() => app.commands.executeCommandById('file-explorer:open'));
 			const tasksPoint = await page().waitFor(() => {
 				const el = document.querySelector<HTMLElement>('.workspace-drawer .nav-folder-title[data-path="Tasks"] .nav-folder-title-content');
@@ -255,7 +284,7 @@ describe('mobile emulation: folder notes, bases header, icons and tag colors', (
 	// ── Inline breadcrumb ─────────────────────────────────────────────────────
 
 	it('inline breadcrumb renders above the title in reading and live preview, and a tap navigates', async () => {
-		await underPhone(async () => {
+		await underMobile(async () => {
 			await ensureFile('Projects/Alpha/Note.md', '# Note\n');
 			await openReading('Projects/Alpha/Note.md');
 
@@ -264,7 +293,6 @@ describe('mobile emulation: folder notes, bases header, icons and tag colors', (
 				if (!el || el.dataset.notionalPath !== 'Projects/Alpha/Note.md') return null;
 				// Laid out and tappable, not just inserted
 				if (el.getBoundingClientRect().height <= 0) return null;
-				const title = document.querySelector<HTMLElement>(`.workspace-leaf.mod-active .inline-title`);
 				return {
 					segments: Array.from(el.querySelectorAll('.view-header-breadcrumb')).map(c => c.textContent?.trim()),
 					headerDisplay: getComputedStyle(document.querySelector(`.workspace-leaf.mod-active .view-header-title-container`)!).display,
@@ -292,7 +320,7 @@ describe('mobile emulation: folder notes, bases header, icons and tag colors', (
 	}, 180_000);
 
 	it('folder note hides its duplicate breadcrumb segment, a root file has none, and the feature off leaves no row', async () => {
-		await underPhone(async () => {
+		await underMobile(async () => {
 			await openReading('Projects/Alpha/Alpha.md');
 			const duplicate = await page().waitFor(() => {
 				const rowEl = document.querySelector<HTMLElement>(`.workspace-leaf.mod-active .notional-breadcrumb-row`);
@@ -324,7 +352,7 @@ describe('mobile emulation: folder notes, bases header, icons and tag colors', (
 	// ── Database header ───────────────────────────────────────────────────────
 
 	it('database header title is an editable phone-safe textbox', async () => {
-		await underPhone(async () => {
+		await underMobile(async () => {
 			await openTable();
 			const attributes = await page().waitFor(() => {
 				const el = document.querySelector<HTMLElement>(`.workspace-leaf.mod-active .notional-db-title`);
@@ -354,10 +382,47 @@ describe('mobile emulation: folder notes, bases header, icons and tag colors', (
 		});
 	}, 180_000);
 
+	it('database header shows one name on a phone: the native base title is hidden, the bar keeps its buttons', async () => {
+		await underMobile(async () => {
+			await openTable();
+			await page().waitFor(() => document.querySelectorAll('.workspace-leaf.mod-active .bases-tbody .bases-tr').length > 0);
+			const state = await baseTitleState();
+			expect(state.nativeDisplay).toBe('none');
+			expect(state.nativeText).toBe('Tasks');
+			expect(state.dbDisplay).not.toBe('none');
+			expect(state.dbWidth).toBeGreaterThan(0);
+			expect(state.visibleButtons).toBeGreaterThan(0);
+			await screenshot('24-db-header-one-title.png');
+
+			// Feature off: the injected title goes and Obsidian's native one shows again
+			await setFeature(page(), 'database-header', false);
+			await page().waitFor(() => !document.querySelector('.workspace-leaf.mod-active .notional-db-title'));
+			const restored = await page().evaluate(() => {
+				const title = document.querySelector<HTMLElement>('.workspace-leaf.mod-active .view-header-title');
+				return title ? { display: getComputedStyle(title).display, text: title.textContent } : null;
+			});
+			expect(restored?.text).toBe('Tasks');
+			expect(restored?.display).not.toBe('none');
+			await setFeature(page(), 'database-header', true);
+		});
+	}, 180_000);
+
+	it('database header hides the native base title on a tablet too', async () => {
+		await underMobile(async () => {
+			await openTable();
+			await page().waitFor(() => document.querySelectorAll('.workspace-leaf.mod-active .bases-tbody .bases-tr').length > 0);
+			const state = await baseTitleState();
+			expect(state.nativeDisplay).toBe('none');
+			expect(state.nativeText).toBe('Tasks');
+			expect(state.dbDisplay).not.toBe('none');
+			expect(state.dbWidth).toBeGreaterThan(0);
+		}, { phone: false, viewport: TABLET_VIEWPORT });
+	}, 180_000);
+
 	// Probe for the orchestrator (a review flagged the removed `top: $db-header-height-mobile` rule):
 	// where Obsidian's own toolbar lands on a scrolled phone and whether the injected header covers it.
 	it('database header: a scrolled base reports the toolbar position and overlap', async () => {
-		await underPhone(async () => {
+		await underMobile(async () => {
 			await ensureFile('MobileScroll/Scroll.base', 'filters:\n  and:\n    - file.inFolder("MobileScroll")\nviews:\n  - type: table\n    name: Table\n');
 			for (let i = 0; i < 30; i++) {
 				await ensureFile(`MobileScroll/Row ${String(i).padStart(2, '0')}.md`, `---\nvalue: row ${i}\n---\n`);
@@ -394,7 +459,7 @@ describe('mobile emulation: folder notes, bases header, icons and tag colors', (
 	}, 180_000);
 
 	it('database header renames the base and its folder on focus, type and blur', async () => {
-		await underPhone(async () => {
+		await underMobile(async () => {
 			await ensureFile('Renames/Renames.base', 'views:\n  - type: table\n    name: Table\n');
 			await openTable('Renames/Renames.base');
 
@@ -424,7 +489,7 @@ describe('mobile emulation: folder notes, bases header, icons and tag colors', (
 	}, 180_000);
 
 	it('database header keeps the compact sticky header in landscape', async () => {
-		await underPhone(async () => {
+		await underMobile(async () => {
 			await setMobileViewport(page(), LANDSCAPE_PHONE_VIEWPORT);
 			await openTable();
 			const header = await page().evaluate(() => {
@@ -442,7 +507,7 @@ describe('mobile emulation: folder notes, bases header, icons and tag colors', (
 	// ── Icons ─────────────────────────────────────────────────────────────────
 
 	it('icon add button is visible without hover on a note and on a base', async () => {
-		await underPhone(async () => {
+		await underMobile(async () => {
 			await openReading('Home.md');
 			const noteButton = await page().waitFor(() => {
 				const button = document.querySelector<HTMLElement>(`.workspace-leaf.mod-active .notional-icon-area .notional-add-icon-btn--touch-device`);
@@ -475,7 +540,7 @@ describe('mobile emulation: folder notes, bases header, icons and tag colors', (
 	}, 180_000);
 
 	it('icon picker opens as a mobile sheet with touch metrics and drag-closes', async () => {
-		await underPhone(async () => {
+		await underMobile(async () => {
 			await openReading('Home.md');
 			const button = await settledPoint(`.workspace-leaf.mod-active .notional-icon-area .notional-add-icon-btn--touch-device`);
 			await page().tap(button);
@@ -527,7 +592,7 @@ describe('mobile emulation: folder notes, bases header, icons and tag colors', (
 	}, 180_000);
 
 	it('icon picker opens from a base header, and a note embedding a base keeps its icon', async () => {
-		await underPhone(async () => {
+		await underMobile(async () => {
 			await openTable();
 			const baseButton = await settledPoint(`.workspace-leaf.mod-active .notional-db-header .notional-add-icon-btn--touch-device`);
 			await page().tap(baseButton);
@@ -573,7 +638,7 @@ describe('mobile emulation: folder notes, bases header, icons and tag colors', (
 	// ── Tag colors ────────────────────────────────────────────────────────────
 
 	it('tag color: a short tap or a swipe starting on the tag opens no menu', async () => {
-		await underPhone(async () => {
+		await underMobile(async () => {
 			await setColor(page(), 'project', 'blue');
 			await openReading('Home.md');
 			const point = await tagPoint('project');
@@ -593,7 +658,7 @@ describe('mobile emulation: folder notes, bases header, icons and tag colors', (
 	}, 180_000);
 
 	it('tag color: a long press opens exactly one Change color menu and it stays open after the release', async () => {
-		await underPhone(async () => {
+		await underMobile(async () => {
 			await setColor(page(), 'project', 'blue');
 			await openReading('Home.md');
 			const point = await tagPoint('project');
@@ -620,7 +685,7 @@ describe('mobile emulation: folder notes, bases header, icons and tag colors', (
 	}, 180_000);
 
 	it('tag color: the menu picks a color, and a picked color wins over the generated one', async () => {
-		await underPhone(async () => {
+		await underMobile(async () => {
 			await ensureFile('Mobile/Tags.md', '#project #alpha\n');
 			await setColor(page(), 'project', 'blue');
 			await setAutoTagColors(true);
