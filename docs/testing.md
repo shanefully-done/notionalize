@@ -61,7 +61,7 @@ The test instance stays off your screen, so keep working: as soon as its window 
 | reskin-search | Quick switcher shows name + folder; off, native items | | Link suggestions (`[[`) |
 | prettier | Cmd+S formats the note; off, Cmd+S saves it as it is | | Cursor and scroll kept |
 | media-drop | Pasted GIF goes to `_assets/`; off, it is left alone | Filename slug | Drop and paste an image → `<note>/_assets/` + WebP; HEIC on macOS; daily note uses the attachment folder |
-| tag-colors | Off, a colored tag loses its color; on again, it gets it back; in a popout too, with the right-click palette | | Right-click a tag → color; command "Set tag color" |
+| tag-colors | Off, a colored tag loses its color; on again, it gets it back; in a popout too, with the right-click palette | Auto color from the tag name; a picked color wins over it | Right-click a tag → color; command "Set tag color"; Auto tag colors on → a tag without a picked color takes a generated one, a picked color wins |
 | table-clipboard | A copy at `<body>` reaches the focused table; off, it does not | | Cmd+C / Cmd+V on keyboard-selected table cells |
 | hide-base-extension | Off restores ".base" in the links, on hides it again | | Links to `.base` files show no extension inside a base |
 | base-own-context | Off restores the native controller method, on patches it again | | A base in a tab keeps `this` when another note becomes active |
