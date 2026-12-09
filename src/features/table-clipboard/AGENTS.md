@@ -15,6 +15,7 @@ Obsidian's table already implements copy and paste on its container (`.bases-tab
 
 ## Limits
 - Relies on Obsidian's internal table listeners and the `.bases-table-container` class
+- Needs a hardware keyboard: the arrow keys select cells, Cmd/Ctrl+C and Cmd/Ctrl+V copy and paste. Without one it does nothing on a phone (no touch selection of cells).
 
 ## Lifecycle
 `Feature` subclass: the capture listeners (main and popout documents) and `window-open` are registered on the feature, so turning it off stops forwarding (e2e: `plugin.e2e.ts`, a synthetic `copy` fired at `<body>` with the table focused).
